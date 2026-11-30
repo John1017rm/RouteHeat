@@ -1,6 +1,6 @@
 (function(global){
   'use strict';
-  const REASONS=Object.freeze({overflow:'Overflow',tote:'New tote',customer:'Customer',walk:'Long walk',access:'Access / gate',packages:'Finding packages',other:'Other'});
+  const REASONS=Object.freeze({overflow:'Overflow',tote:'New tote',customer:'Customer',walk:'Long walk',access:'Access / gate',packages:'Finding packages',multi_packages:'Multi-location · lots of packages',other:'Other'});
   const THRESHOLD_MS=180000,MAX_MS=10800000,FRESH_MS=12000;
   const number=value=>value==null||value===''?null:Number.isFinite(Number(value))?Number(value):null;
   const stamp=value=>{const valueNumber=number(value);return valueNumber!=null&&valueNumber>0&&valueNumber<=8640000000000000?Math.round(valueNumber):null;};

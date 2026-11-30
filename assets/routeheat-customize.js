@@ -36,7 +36,7 @@
   const defaults = Object.freeze({version:1,layout:'balanced',position:'right',size:'medium',dial:'arc',progress:'rail',showProgress:true,countPackages:false,stopEntryMode:'instant',packagePosition:'dial',multiLayout:'dock',cornerSize:'regular',cardColumns:'auto',totePosition:'dock',toteStyle:'detailed',routeControlsPosition:'dock',routeControlsStyle:'split',toteSound:'bloom',screenMode:'scroll',routeBars:'expanded',cards:Object.freeze([...core])});
   const positions = Object.freeze(['right','left','bottom','top']);
   const sizes = Object.freeze(['small','medium','large','xl']);
-  const dials = Object.freeze(['arc','orbit','panel']);
+  const dials = Object.freeze(['arc','orbit','panel','motor','rail','flight']);
   const progressStyles = Object.freeze(['rail','segments','beacon']);
   const multiLayouts = Object.freeze(['dock','corners','above','below']);
   const totePositions = Object.freeze(['dock','above','below']);

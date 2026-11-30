@@ -1,0 +1,32 @@
+/* Instruments use static surfaces, with motion only on an intentional press. */
+#driveView .drive-pro-edge { animation:none!important; filter:none!important; }
+.stop-clock,.sweep-preview { --border:var(--line); --surface:var(--panel); --accent:var(--green); }
+.stop-clock { display:flex; align-items:center; gap:12px; margin:12px auto 8px; max-width:420px; padding:10px 14px; border:1px solid var(--border); border-radius:18px; background:var(--surface); color:var(--text); text-align:left; }
+.stop-clock-orbit { flex:0 0 40px; width:40px; height:40px; border-radius:50%; background:conic-gradient(var(--accent) var(--clock-progress,0deg),var(--border) 0); display:grid; place-items:center; }
+.stop-clock-orbit::before { content:'◷'; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--surface); color:var(--text); font-size:23px; }
+.stop-clock-copy { flex:1; min-width:0; }.stop-clock-copy b { display:block; font-size:10px; letter-spacing:.14em; }.stop-clock-copy small { display:block; font-size:11px; line-height:1.35; color:var(--muted); margin-top:3px; }.stop-clock strong { font-size:25px; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }.stop-clock[data-state="gap"] { border-style:dashed; }
+#driveStopBtn:not(:disabled):active { transform:translateY(4px) scale(.98)!important; box-shadow:inset 0 8px 20px #0007,0 1px 0 #ffffff33!important; }
+#driveStopBtn.stop-recorded { animation:recorded-press .55s ease-out!important; }
+@keyframes recorded-press { 0% { transform:translateY(4px) scale(.97); } 45% { transform:translateY(-1px) scale(1.012); } 100% { transform:none; } }
+.drive-heritage-gauge { display:none; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.drive-heritage-gauge .instrument-needle { transform:rotate(var(--instrument-angle,-120deg)); transform-origin:160px 160px; transition:transform .4s ease-out; }
+.drive-heritage-gauge .instrument-numerals { fill:currentColor; font:600 12px system-ui,sans-serif; text-anchor:middle; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) .drive-heritage-gauge { display:block; color:#f4edda; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) .drive-dial-gauge { opacity:0; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) #driveStopBtn { border-radius:50%!important; background:radial-gradient(circle at 42% 30%,#2b343c,#0e141a 72%)!important; border:4px solid #77858d!important; box-shadow:0 8px 24px #0005,inset 0 0 0 4px #111a!important; color:#fff!important; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) .drive-dial-readout { gap:1px; z-index:2; padding-top:12%; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) .drive-speed-label { color:#d3e0e6!important; font-size:10px; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) #drivePace { color:#fff!important; font-size:clamp(32px,10vw,58px)!important; text-shadow:0 2px 4px #000; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) .drive-speed-unit { color:#e5edf1!important; font-size:10px; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) .drive-speed-action { color:#08131a!important; background:#f4fafc!important; border-color:#fff!important; font-size:clamp(11px,3.4vw,15px); padding:8px 11px!important; box-shadow:0 3px 0 #89969b!important; }
+#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) .drive-speed-action b { color:#08131a!important; }#driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"]) .drive-dial-state { color:#f0e6cb!important; }
+#driveView[data-drive-dial="rail"] #driveStopBtn { background:radial-gradient(circle at 45% 38%,#414536,#171d18 73%)!important; border-color:#bba56e!important; box-shadow:0 8px 24px #0005,inset 0 0 0 4px #5b5035!important; }
+#driveView[data-drive-dial="rail"] .drive-heritage-gauge { color:#f6dfad; }#driveView[data-drive-dial="rail"] .instrument-numerals { font-family:Georgia,serif; font-size:15px; }#driveView[data-drive-dial="rail"] .instrument-needle { stroke:#f6dfad; }
+#driveView[data-drive-dial="flight"] #driveStopBtn { background:linear-gradient(#164963 0 44%,#7397a0 44% 45%,#202e39 45% 100%)!important; border-color:#627b88!important; }
+.instrument-horizon { display:none; }#driveView[data-drive-dial="flight"] .instrument-horizon { display:block; }
+.sweep-report p { margin:6px 0 0; font-size:13px; color:var(--muted); line-height:1.5; }.sweep-preview { padding:12px; border:1px solid var(--border); border-radius:12px; margin:12px 0; color:var(--text); font-size:14px; line-height:1.5; }.sweep-error { color:var(--danger,#e16868); font-size:14px; min-height:1.5em; }
+@media(prefers-reduced-motion:reduce) { #driveStopBtn.stop-recorded { animation:none!important; }.drive-heritage-gauge .instrument-needle { transition:none; } }
+
+#driveView#driveView #driveStopBtn .drive-speed-action { background:#f4fafc!important; color:#08131a!important; border-color:#fff!important; text-shadow:none!important; }
+#driveView#driveView #driveStopBtn .drive-speed-action :is(b,i) { color:#08131a!important; text-shadow:none!important; }
+#sweepModal .primary-btn { border:0; border-radius:12px; padding:12px 16px; color:var(--bg); background:var(--green); font-weight:800; }

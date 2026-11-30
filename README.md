@@ -1,4 +1,23 @@
-# RouteHeat 10.1.1
+# RouteHeat 10.2.0
+
+## 10.2.0 Instruments & smoother Drive
+
+- **Stop clock:** a compact visual timer beneath the dial uses the existing stationary GPS session. Fresh stationary fixes advance it; stale GPS, app suspension, movement, pause and completed stops do not invent extra service time. This estimates time the van is parked, not walking time or an exact delivery duration. The ring fills over three minutes; it is not a speed target.
+- **New dial styles:** Drive → Layout → Dial style now includes Classic motor, Heritage rail and Flight deck alongside Arc, Orbit and Panel. Every style displays delivery stops/hour, not vehicle speed. The action label remains high contrast in both brightness modes. Button press feedback is brief and honors reduced-motion preferences.
+- **I got swept:** Drive → ••• → Record help received. Confirm stops and optional packages handed to another driver. Your remaining plan decreases; completed stops, GPS, totes and Amazon numbering do not change. Unknown transferred packages make the remaining package plan unknown. Handoffs appear in route detail, reports, backups and CSV (`sweep_received` rows). This does not award credit for delivering those stops or for rescuing someone else. If Flex renumbers your next stop, update it separately in Route tools.
+- **Stop context:** the long-stop prompt and History editor include “Multi-location · lots of packages.” Recording a reason does not complete a stop or change timing.
+- **Most delivered stop:** nearby same-route stops no longer split repeat-visit clusters. Spatial grouping retains every mapped stop, but counts at most one route visit per GPS area. Filters still apply. Nearby addresses can share an approximate 32 m area; this is not an exact address lookup.
+- **Less repeated work:** hidden maps defer drawing without stopping GPS capture or save checkpoints. Route drawing prepares track data once; phase readers no longer normalize the full route each tick. Stop confirmation precedes optional award calculations, which reuse a history snapshot. Pro edge lighting is static rather than a continuously animated screen-sized filter.
+
+### Updating GitHub Pages
+
+Export a full backup first, outside an active route. Unzip the GitHub Pages download and upload its **contents**, including the complete `assets` folder, into the existing repository root. Replace matching files together; do not upload the ZIP itself or put the files inside another folder. Keep your existing Pages branch/folder settings. Once deployed, open online and apply the update while parked. Settings should show 10.2.0. Do not clear browser/site data or remove the iPhone home-screen app to refresh it.
+
+### Verification and device test
+
+Automated model, clustering, asset/cache and syntax checks are in the supplied `qa-1020.mjs` workspace script. Independent old/new route-drawing checks produced identical line segments for a 203-stop / 6,000-point fixture while reducing full track preparation from 205 passes to one. This is not a claim about measured iPhone frame rates or battery life. Test a cool phone first, then a normal workday; note view/layout, stop count, GPS point count and save status when lag happens. Keep the phone out of direct sun. Web/PWA GPS still depends on foreground execution and iOS permissions; this release cannot make Safari record continuously while suspended. Use one active tracking device per route to avoid concurrent-edit conflicts.
+
+Only interact with RouteHeat while safely parked. No changes to privacy policy, location permissions or backend schema are required by this release.
 
 ## 10.1.1 Privacy and account requests
 

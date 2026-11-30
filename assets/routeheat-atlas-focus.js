@@ -8,7 +8,7 @@
   function bestStop(clusters) {
     const eligible = (Array.isArray(clusters) ? clusters : []).filter(cluster => {
       const lat = finite(cluster?.lat), lng = finite(cluster?.lng), visits = finite(cluster?.visits);
-      return lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && Number.isInteger(visits) && visits > 0;
+      return lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0) && Number.isInteger(visits) && visits > 0;
     });
     if (!eligible.length) return null;
     // Every cluster has at most one visit per saved route. Break equal counts by
