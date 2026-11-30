@@ -119,7 +119,7 @@ export function createRouteHeatStorage(options = {}) {
     return failures;
   };
 
-  const stateRecords = async () => {
+  const stateRecords = async ({includeJournal = true} = {}) => {
     if (!database) return {primary: null, previous: null, activeCurrent: null, journal: [], activeCheckpoints: []};
     const transaction = database.transaction([STATE_STORE, JOURNAL_STORE, ACTIVE_CHECKPOINT_STORE], 'readonly');
     const completed = transactionDone(transaction);
@@ -130,7 +130,7 @@ export function createRouteHeatStorage(options = {}) {
       requestResult(state.get(PRIMARY_KEY)),
       requestResult(state.get(PREVIOUS_KEY)),
       requestResult(state.get(ACTIVE_CURRENT_KEY)),
-      requestResult(journal.getAll()),
+      includeJournal ? requestResult(journal.getAll()) : [],
       requestResult(activeCheckpoints.getAll())
     ]);
     await completed;
@@ -538,14 +538,16 @@ export function createRouteHeatStorage(options = {}) {
     try {
       database = await openDatabase(indexedDb);
       backend = 'indexedDB';
-      const records = await stateRecords();
-      initialRecoverySnapshots=[records.primary,records.previous,activeCurrentSnapshot(records.activeCurrent),...records.activeCheckpoints.map(checkpointSnapshot)].filter(snapshot=>snapshotValid(snapshot,validateValues));
+      const records = await stateRecords({includeJournal:false});
+      // Recovery candidates need an actual draft. Do not repeatedly hash (or
+      // retain) both complete history snapshots when neither contains one.
+      const activeCurrent = activeCurrentSnapshot(records.activeCurrent);
+      initialRecoverySnapshots=[records.primary,records.previous,activeCurrent,...records.activeCheckpoints.map(checkpointSnapshot)].filter(snapshot=>snapshot?.values?.[activeKey]&&snapshotValid(snapshot,validateValues));
       const primary = bestValidSnapshot(records);
       sequence = Math.max(0, Number(primary?.sequence) || 0, Number(records.activeCurrent?.sequence) || 0, ...(records.activeCheckpoints || []).map(item => Number(item?.sequence) || 0));
       const localChecksum = routeHeatChecksum(localValues);
       const localClock = Math.max(0, Number(getLogicalClock(localValues)) || 0);
       const marker = markerFromStorage(local);
-      const activeCurrent = activeCurrentSnapshot(records.activeCurrent);
       const activeCurrentRaw = activeCurrent?.activeCleared ? null : activeCurrent?.values?.[activeKey] ?? null;
       const clearedAt = activeCurrent?.activeCleared ? Math.max(Number(activeCurrent.committedAt) || 0, Number(activeCurrent.logicalClock) || 0) : 0;
       const eligibleAfterClear = raw => {
@@ -624,10 +626,10 @@ export function createRouteHeatStorage(options = {}) {
   };
 
   const recoverySnapshots = async () => {
-    const current=database?await stateRecords():{primary:null,previous:null,activeCurrent:null,activeCheckpoints:[]};
+    const current=database?await stateRecords({includeJournal:false}):{primary:null,previous:null,activeCurrent:null,activeCheckpoints:[]};
     const activeSnapshots=(current.activeCheckpoints||[]).map(checkpointSnapshot);
     const activeCurrent=activeCurrentSnapshot(current.activeCurrent),clearedAt=activeCurrent?.activeCleared?Math.max(Number(activeCurrent.committedAt)||0,Number(activeCurrent.logicalClock)||0):0,clearedSequence=activeCurrent?.activeCleared?Number(activeCurrent.sequence)||0:0,clearedRouteId=activeCurrent?.activeCleared?String(activeCurrent.clearedRouteId||''):'';
-    const recoverable=snapshot=>{if(!snapshotValid(snapshot,validateValues))return false;const meta=activeRouteMeta(snapshot?.values?.[activeKey]);if(!meta)return false;if(!clearedAt)return true;const sameTarget=!clearedRouteId||meta.routeId===clearedRouteId;return !sameTarget||Number(snapshot.sequence)>clearedSequence&&meta.updatedAt>clearedAt;};
+    const recoverable=snapshot=>{if(!snapshot?.values?.[activeKey]||!snapshotValid(snapshot,validateValues))return false;const meta=activeRouteMeta(snapshot.values[activeKey]);if(!meta)return false;if(!clearedAt)return true;const sameTarget=!clearedRouteId||meta.routeId===clearedRouteId;return !sameTarget||Number(snapshot.sequence)>clearedSequence&&meta.updatedAt>clearedAt;};
     const snapshots=[...initialRecoverySnapshots,current.primary,current.previous,activeCurrent,...activeSnapshots].filter(recoverable);
     const unique=new Map();
     snapshots.forEach(snapshot=>unique.set(`${snapshot.sequence}:${snapshot.checksum}`,snapshot));
@@ -699,8 +701,11 @@ export function createRouteHeatStorage(options = {}) {
 
   const activeSnapshot = async () => {
     if (!database) return null;
-    const records = await stateRecords();
-    const current = activeCurrentSnapshot(records.activeCurrent);
+    // This lookup is also made on launch. Fetch only the draft, rather than
+    // cloning two full histories and all the checkpoint records into JS.
+    const transaction = database.transaction(STATE_STORE,'readonly');
+    const [record] = await Promise.all([requestResult(transaction.objectStore(STATE_STORE).get(ACTIVE_CURRENT_KEY)),transactionDone(transaction)]);
+    const current = activeCurrentSnapshot(record);
     return current?.activeCleared ? null : snapshotValid(current, validateValues) ? current : null;
   };
 

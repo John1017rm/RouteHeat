@@ -1,8 +1,8 @@
-const CACHE = 'routeheat-v1020-r2';
+const CACHE = 'routeheat-v1021-r1';
 const APP = [
-  "./",
   "./index.html",
   "./privacy.html",
+  "./recovery.html",
   "./manifest.webmanifest",
   "./assets/icon-192-v4.png",
   "./assets/icon-512-v4.png",
@@ -43,11 +43,11 @@ const APP = [
   "./assets/routeheat-drive-viewport.js?v=10.2.0-r2",
   "./assets/routeheat-drive-controls.js?v=10.2.0-r2",
   "./assets/routeheat-tote-sound.js?v=10.2.0-r2",
-  "./assets/drive-1020.css?v=10.2.0-r2",
-  "./assets/routeheat-drive-1020.js?v=10.2.0-r2",
-  "./assets/app.js?v=10.2.0-r2",
+  "./assets/drive-1020.css?v=10.2.1-r1",
+  "./assets/routeheat-drive-1020.js?v=10.2.1-r1",
+  "./assets/app.js?v=10.2.1-r1",
   "./assets/cloud.js?v=10.2.0-r2",
-  "./assets/routeheat-storage.js?v=10.2.0-r2",
+  "./assets/routeheat-storage.js?v=10.2.1-r1",
   "./assets/vendor/leaflet/images/layers.png",
   "./assets/vendor/leaflet/images/layers-2x.png",
   "./assets/vendor/leaflet/images/marker-icon.png",
@@ -76,38 +76,29 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
 
-  // The policy is a separate document; never let it replace the offline app shell.
-  const navigationUrl = new URL(request.url);
-  const policyUrl = new URL('./privacy.html', self.location.href);
-  if (request.mode === 'navigate' && navigationUrl.origin === policyUrl.origin && navigationUrl.pathname === policyUrl.pathname) {
-    event.respondWith(
-      fetch(request).then(response => {
-        if (response.ok) event.waitUntil(caches.open(CACHE).then(cache => cache.put('./privacy.html', response.clone())));
-        return response;
-      }).catch(async () => (await caches.match('./privacy.html')) || Response.error())
-    );
-    return;
-  }
-
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) caches.open(CACHE).then(cache => cache.put('./index.html', response.clone()));
-          return response;
-        })
-        .catch(async () => (await caches.match('./index.html')) || (await caches.match('./')) || Response.error())
-    );
-    return;
-  }
-
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || !STATIC_DESTINATIONS.has(request.destination)) return;
+  if (url.origin !== self.location.origin) return;
+  if (request.mode === 'navigate') {
+    // Install precaches each complete release. The current worker must serve
+    // its matching shell immediately, even on a slow connection. Policy and
+    // emergency recovery remain distinct pages; unknown paths stay network-only.
+    const root = new URL('./', self.location.href).pathname;
+    const page = url.pathname === root || url.pathname === root+'index.html' ? './index.html'
+      : url.pathname === root+'privacy.html' ? './privacy.html'
+      : url.pathname === root+'recovery.html' ? './recovery.html' : null;
+    if (page) event.respondWith(caches.open(CACHE).then(cache=>cache.match(page)).then(hit=>hit||fetch(request)));
+    return;
+  }
+
+  if (!STATIC_DESTINATIONS.has(request.destination)) return;
 
   event.respondWith(
-    caches.match(request).then(cached => cached || fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
+    caches.open(CACHE).then(async cache => {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) event.waitUntil(cache.put(request,response.clone()).catch(()=>{}));
       return response;
-    }))
+    })
   );
 });

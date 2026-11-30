@@ -1,10 +1,16 @@
 /* Instruments use static surfaces, with motion only on an intentional press. */
 #driveView .drive-pro-edge { animation:none!important; filter:none!important; }
-.stop-clock,.sweep-preview { --border:var(--line); --surface:var(--panel); --accent:var(--green); }
-.stop-clock { display:flex; align-items:center; gap:12px; margin:12px auto 8px; max-width:420px; padding:10px 14px; border:1px solid var(--border); border-radius:18px; background:var(--surface); color:var(--text); text-align:left; }
-.stop-clock-orbit { flex:0 0 40px; width:40px; height:40px; border-radius:50%; background:conic-gradient(var(--accent) var(--clock-progress,0deg),var(--border) 0); display:grid; place-items:center; }
-.stop-clock-orbit::before { content:'◷'; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--surface); color:var(--text); font-size:23px; }
-.stop-clock-copy { flex:1; min-width:0; }.stop-clock-copy b { display:block; font-size:10px; letter-spacing:.14em; }.stop-clock-copy small { display:block; font-size:11px; line-height:1.35; color:var(--muted); margin-top:3px; }.stop-clock strong { font-size:25px; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }.stop-clock[data-state="gap"] { border-style:dashed; }
+.sweep-preview { --border:var(--line); --surface:var(--panel); --accent:var(--green); }
+/* Readout, not a control: leave the dial as the obvious tap target. */
+.stop-clock { position:relative; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:2px .4rem; width:fit-content; max-width:100%; margin:.25rem auto; padding:0; background:transparent; color:var(--text); line-height:1.35; }
+.stop-clock-orbit { position:relative; width:.85rem; height:.85rem; box-sizing:border-box; flex:none; border:1.5px solid currentColor; border-radius:50%; color:var(--muted); }
+.stop-clock-orbit::before { content:''; position:absolute; top:16%; left:45%; width:30%; height:36%; border-left:1.5px solid; border-bottom:1.5px solid; }
+.stop-clock[data-state="parked"] .stop-clock-orbit { color:var(--green); }
+.stop-clock-copy { display:contents; }
+.stop-clock-copy b { color:var(--muted); font-size:.68rem; letter-spacing:.08em; }
+.stop-clock strong { color:var(--text); font-size:1.05rem; font-variant-numeric:tabular-nums; }
+.stop-clock-copy small { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.stop-clock:is([data-state="gap"],[data-state="paused"]) small { position:static; order:1; width:auto; height:auto; overflow:visible; clip-path:none; white-space:normal; color:var(--text); font-size:.75rem; }
 #driveStopBtn:not(:disabled):active { transform:translateY(4px) scale(.98)!important; box-shadow:inset 0 8px 20px #0007,0 1px 0 #ffffff33!important; }
 #driveStopBtn.stop-recorded { animation:recorded-press .55s ease-out!important; }
 @keyframes recorded-press { 0% { transform:translateY(4px) scale(.97); } 45% { transform:translateY(-1px) scale(1.012); } 100% { transform:none; } }

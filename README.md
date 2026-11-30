@@ -1,8 +1,14 @@
-# RouteHeat 10.2.0
+# RouteHeat 10.2.1
+
+## 10.2.1 iPhone responsiveness
+
+The Drive stop clock is now a small, transparent readout beneath the dial. It shows estimated parked time, not a second button. A paused route or stale GPS still has a visible text explanation. The Stop Complete dial keeps its full tap target.
+
+On an active route, the visible clock still ticks every second. Forecasts and other dashboard summaries refresh on actions and about every ten seconds instead of rebuilding the whole display every second. History is built when you open it; returning to Drive shows current route data. No route migration, new GPS watcher or change to your stop-detection settings is needed.
 
 ## 10.2.0 Instruments & smoother Drive
 
-- **Stop clock:** a compact visual timer beneath the dial uses the existing stationary GPS session. Fresh stationary fixes advance it; stale GPS, app suspension, movement, pause and completed stops do not invent extra service time. This estimates time the van is parked, not walking time or an exact delivery duration. The ring fills over three minutes; it is not a speed target.
+- **Stop clock:** a visual timer beneath the dial uses the existing stationary GPS session. Fresh stationary fixes advance it; stale GPS, app suspension, movement, pause and completed stops do not invent extra service time. This estimates time the van is parked, not walking time or an exact delivery duration.
 - **New dial styles:** Drive → Layout → Dial style now includes Classic motor, Heritage rail and Flight deck alongside Arc, Orbit and Panel. Every style displays delivery stops/hour, not vehicle speed. The action label remains high contrast in both brightness modes. Button press feedback is brief and honors reduced-motion preferences.
 - **I got swept:** Drive → ••• → Record help received. Confirm stops and optional packages handed to another driver. Your remaining plan decreases; completed stops, GPS, totes and Amazon numbering do not change. Unknown transferred packages make the remaining package plan unknown. Handoffs appear in route detail, reports, backups and CSV (`sweep_received` rows). This does not award credit for delivering those stops or for rescuing someone else. If Flex renumbers your next stop, update it separately in Route tools.
 - **Stop context:** the long-stop prompt and History editor include “Multi-location · lots of packages.” Recording a reason does not complete a stop or change timing.
@@ -11,7 +17,7 @@
 
 ### Updating GitHub Pages
 
-Export a full backup first, outside an active route. Unzip the GitHub Pages download and upload its **contents**, including the complete `assets` folder, into the existing repository root. Replace matching files together; do not upload the ZIP itself or put the files inside another folder. Keep your existing Pages branch/folder settings. Once deployed, open online and apply the update while parked. Settings should show 10.2.0. Do not clear browser/site data or remove the iPhone home-screen app to refresh it.
+Export a full backup first, outside an active route. Unzip the GitHub Pages download and upload its **contents**, including the complete `assets` folder, into the existing repository root. Replace matching files together; do not upload the ZIP itself or put the files inside another folder. Keep your existing Pages branch/folder settings. Once deployed, open online and apply the update while parked. Settings should show 10.2.1. Do not clear browser/site data or remove the iPhone home-screen app to refresh it.
 
 ### Verification and device test
 
