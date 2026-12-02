@@ -1,0 +1,228 @@
+/* RouteHeat 11 • Precision in Daylight
+   Paint only for the cockpit. Placement, hit boxes, breakpoints and tab order
+   remain the responsibility of Drive Studio. Everything runs offline. */
+:root {
+  --rh11-ink:var(--text); --rh11-note:var(--muted); --rh11-paper:var(--panel);
+  --rh11-key:var(--accent); --rh11-on-key:var(--on-accent);
+  --rh11-warning:#ffcf80; --rh11-error:#ffa19b; --rh11-rule:var(--line);
+  --rh11-press-line:color-mix(in srgb,var(--accent) 70%,var(--text));
+}
+html:is([data-theme="sunlight"],[data-theme="light"])[data-app-theme] {
+  --bg:#f1f0e8; --panel:#fffdf6; --panel2:#f7f6ed;
+  --line:#b8bcb0; --text:#142a29; --muted:#4a605b;
+  --rh-surface-raised:var(--panel); --rh-surface-inset:#efeee5; --rh-surface-soft:var(--panel2);
+  --rh-border-soft:#cbcec1; --rh-border-strong:#9aa69d; --rh-text-subtle:var(--muted);
+  --rh9-control-border:#647970; --rh9-chrome:#fbfaf2; --rh9-sheen:#e6eee4;
+  --rh9-field-placeholder:#50645d; --rh9-glow:transparent;
+  --rh9-card-wash:linear-gradient(transparent,transparent);
+  --rh-shadow-sm:0 1px 0 #2b413014; --rh-shadow-md:0 10px 34px #293b3424;
+  --rh11-warning:#754715; --rh11-error:#8c2a24; --rh11-rule:var(--line);
+  color-scheme:light;
+}
+html:is([data-theme="sunlight"],[data-theme="light"])[data-app-theme="default"] {
+  --accent:#075950; --accent-strong:#10483f; --accent-rgb:7,89,80;
+  --accent-2:#32615f; --accent-2-rgb:50,97,95; --on-accent:#fffff8;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) body {
+  background:var(--bg); color:var(--text);
+}
+/* Masthead & navigation: opaque surfaces with a single active indicator. */
+html[data-theme] :is(#routeHeatHeader,#routeHeatNavigation,#driveCompactBar) {
+  background:var(--rh9-chrome); backdrop-filter:none; -webkit-backdrop-filter:none;
+  border-color:var(--rh-border-strong);
+}
+html[data-theme] #routeHeatNavigation .nav-item.active {
+  color:var(--accent); background:var(--rh-surface-soft);
+  box-shadow:inset 0 2px var(--accent);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveCompactBar>button {
+  background:var(--panel); border-color:var(--rh9-control-border); color:var(--text);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveCompactStatus[data-warning="true"] {
+  background:#fff4df; color:#583912; border-color:#966725;
+}
+html[data-theme] :is(.page-head h1,.drive-top h1,.section-head h2,.awards-section-head h3,.settings-head h2,.report-hero h2) {
+  letter-spacing:-.035em;
+}
+html[data-theme] :is(.drive-stat>b,.detail-metric strong,.report-metric strong,.heat-kpi strong,.stat-card strong,.package-quick button,.auto-multi-count b) {
+  font-variant-numeric:tabular-nums lining-nums;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) .eyebrow {
+  color:var(--accent);
+}
+/* A printed dial plate, a fine bezel and flat keycaps. Only restyle the
+   three contemporary dials; Motor, Rail and Flight keep their own gauges. */
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView {
+  background:var(--bg); color:var(--text);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView .drive-pro-edge {
+  border-color:color-mix(in srgb,var(--drive-edge-color) 42%,var(--rh-border-strong));
+  box-shadow:inset 0 0 0 1px var(--panel);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView:is([data-drive-dial="arc"],[data-drive-dial="orbit"],[data-drive-dial="panel"]) #driveStopBtn {
+  --drive-dial-core:#fffdf3; --drive-dial-track:#abb8ab;
+  background:var(--drive-dial-core)!important;
+  color:var(--text); border-color:#879890;
+  box-shadow:inset 0 0 0 1px #50645b,inset 0 0 0 4px #e3e4d6,0 5px 14px #263a311b;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView[data-drive-dial="orbit"] #driveStopBtn {
+  box-shadow:inset 0 0 0 1px #435b52,inset 0 0 0 7px #d9e4d9,0 5px 14px #263a311b;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView:is([data-drive-dial="arc"],[data-drive-dial="orbit"],[data-drive-dial="panel"]) #drivePace {
+  color:#0b2828; text-shadow:none; font-variant-numeric:tabular-nums lining-nums;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView:is([data-drive-dial="arc"],[data-drive-dial="orbit"],[data-drive-dial="panel"]) .drive-dial-readout :is(.drive-speed-label,.drive-speed-unit) {
+  color:#40574f; text-shadow:none;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView .drive-dial-fill { filter:none; }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView .drive-dial-ticks { stroke:#647a70; opacity:.95; }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView .drive-dial-halo { stroke:#677970; opacity:.8; }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView#driveView #driveStopBtn .drive-speed-action {
+  background:var(--rh11-key)!important; border-color:var(--rh11-key)!important; color:white!important;
+  text-shadow:none!important; box-shadow:none!important;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView#driveView #driveStopBtn .drive-speed-action :is(i,b) {
+  color:white!important; background:transparent; text-shadow:none!important;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView .drive-dial-state { color:var(--accent); text-shadow:none; }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView:is([data-drive-dial="motor"],[data-drive-dial="rail"],[data-drive-dial="flight"])[data-package-placement="dial"] :is(.package-composer-heading,.package-composer-footer) {
+  color:#fffbee; text-shadow:0 1px 2px #142325;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #autoMultiArm .auto-multi-count {
+  background:#fff5dc; color:#5d411f; border-color:#8c744a;
+  box-shadow:inset 0 1px #fffdf6,0 2px 0 #b5a27f;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #autoMultiArm .auto-multi-count :is(b,small) { color:inherit; text-shadow:none; }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #autoMultiArm .auto-multi-count:is(.selected,[aria-pressed="true"]) {
+  background:#68491e; color:white; border-color:#543b16;
+  box-shadow:inset 0 0 0 2px #fff2c8,0 0 0 1px #68491e;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #autoMultiArm .auto-multi-count.selected::after {
+  background:#513914; color:#fff7da; border-color:#fff8e9; box-shadow:none;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #drivePackageComposer .package-quick button,
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #preparedStopFinish {
+  background:var(--accent); color:var(--on-accent); border-color:var(--accent-strong);
+  box-shadow:inset 0 1px #ffffff30,0 2px 0 var(--accent-strong);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #moreStopPackages {
+  background:var(--panel); color:var(--accent); border-color:var(--rh9-control-border); box-shadow:none;
+}
+html[data-theme] #driveView #drivePackageComposer .package-quick [aria-pressed="true"],
+html[data-theme] #driveView #moreStopPackages[aria-pressed="true"] {
+  text-decoration:underline; text-underline-offset:.12em; text-decoration-thickness:2px;
+  box-shadow:inset 0 0 0 2px var(--on-accent),0 0 0 2px var(--accent);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #drivePackageComposer :is(.package-quick button,#moreStopPackages,#preparedStopFinish):disabled,
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #autoMultiArm .auto-multi-count:disabled {
+  background:#e9e9df; color:#4e5951; border-color:#92998d; box-shadow:none; opacity:1;
+}
+html[data-theme="dark"] #driveView #autoMultiArm .auto-multi-count:disabled,
+html[data-theme="dark"] #driveView #drivePackageComposer :is(.package-quick button,#moreStopPackages,#preparedStopFinish):disabled {
+  background:#222c30; color:#becbc8; border-color:#64736e; border-style:dashed; box-shadow:none; opacity:1;
+}
+html[data-theme="dark"] #driveView #autoMultiArm .auto-multi-count:disabled :is(b,small) { color:inherit; }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #driveStopBtn:disabled .drive-speed-action {
+  background:#e4e6dc!important; color:#45534b!important; border-color:#8a9589!important;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView#driveView #driveStopBtn:disabled .drive-speed-action :is(b,i) { color:#45534b!important; }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView :is(.drive-progress,.drive-action-dock,.drive-stat) {
+  background:var(--panel); border-color:var(--rh-border-soft); box-shadow:0 1px 0 #34483f24;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView .drive-progress {
+  box-shadow:inset 3px 0 var(--accent); border-color:var(--rh-border-strong);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView .drive-progress-track { background:#d5d9ce; }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveProgressFill {
+  background:var(--accent); box-shadow:none;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView :is(.drive-stat>span,.drive-stat>small,.drive-progress-head,.drive-speed-hint,#autoMultiArmStatus) { color:var(--muted); }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView :is(.drive-stat>b,#driveProgressCount) { color:var(--text); }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView :is(#driveProgressPercent,.drive-pro-badge) { color:var(--accent); }
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #driveToteBtn {
+  background:var(--panel2); color:var(--accent); border-color:var(--rh9-control-border);
+  box-shadow:none;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #driveView #driveToteBtn :is(b,span,small) { color:inherit; }
+
+/* A single acknowledgement line, in normal flow, never over the instrument.
+   No loading spinner or transient UI is required to use another control. */
+#driveLastAction {
+  display:flex; justify-content:center; align-items:center; flex-wrap:wrap;
+  gap:0 .55rem; max-width:100%; color:var(--muted); font-size:.8125rem; line-height:1.4;
+  text-align:center; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+#driveLastAction[hidden],#driveLastActionUndo[hidden]{display:none!important}
+#driveLastAction[data-state="error"] { color:var(--rh11-error); font-weight:700; }
+#driveLastAction[data-state="pending"] { color:var(--rh11-warning); }
+#driveLastActionUndo { min-height:44px; min-width:44px; padding:4px 8px; font:inherit; font-weight:750;
+  color:var(--rh11-key); background:transparent; border:0; text-decoration:underline; text-underline-offset:.18em; }
+body[data-active-view="driveView"]:has(#driveLastAction:not([hidden]) #driveLastActionUndo:not([hidden])) #universalUndoBanner {display:none!important}
+/* Physical response only while a deliberate pointer is held. Never move a hit area. */
+html[data-theme] #driveView #driveStopBtn:not(:disabled):active,
+html[data-theme] #driveView #autoMultiArm .auto-multi-count:active,
+html[data-theme] #driveView #drivePackageComposer .package-quick button:active { transform:none!important; }
+@keyframes rh11-record-outline {
+  from { outline:3px solid var(--accent); outline-offset:-4px; }
+  to { outline:3px solid transparent; outline-offset:-4px; }
+}
+html[data-theme] #driveView #driveStopBtn.stop-recorded:not(:focus-visible) { animation:rh11-record-outline .24s ease-out!important; }
+html[data-theme] #driveView button[data-rh-press="down"]:not(:disabled),
+html[data-theme] #liveView button[data-rh-press="down"]:not(:disabled),
+html[data-theme] #driveView #driveStopBtn[data-rh-press="down"]:not(:disabled) {
+  transform:none!important; animation:none!important; transition:none!important;
+  box-shadow:inset 0 0 0 2px var(--rh11-press-line),inset 0 5px 8px #061e263d!important;
+}
+
+/* Other screens use the same section hierarchy. Map controls stay on solid
+   islands: lettering must not depend on the luminance of the underlying tile. */
+html:is([data-theme="sunlight"],[data-theme="light"]) #liveView .route-overlay h1,
+html:is([data-theme="sunlight"],[data-theme="light"]) #liveView .route-overlay>.eyebrow {
+  width:fit-content; max-width:100%; background:var(--panel); color:var(--text); border-radius:3px;
+  box-shadow:3px 0 var(--panel),-3px 0 var(--panel); text-shadow:none;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #liveView .route-overlay>.eyebrow { color:var(--accent); }
+html:is([data-theme="sunlight"],[data-theme="light"]) :is(.recent-card,.analytics-card,.history-recent-section,.history-calendar,.history-archive,.weekly-recap,.story-studio,.awards-preview,.heat-view-deck,.heat-advanced-filters,.heat-atlas-head,.heat-atlas-card,.heat-insights,.goal-strip,.finish-digest,.report-hero,.rescue-stats) {
+  background:var(--panel); border-color:var(--rh-border-soft); box-shadow:var(--rh-shadow-sm);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) :is(.history-calendar-day.has-route,.summary-tile,.stat-card,.history-card,.history-recent-card,.detail-metric,.report-metric,.weekly-recap-metrics>div,.heat-insight-grid article,.settings-health>div,.finish-digest-card) {
+  background:var(--panel2); border-color:var(--rh-border-soft); color:var(--text);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) .stat-card.primary {
+  background:var(--panel); border-color:var(--rh-border-strong); box-shadow:inset 3px 0 var(--accent);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) :is(#heatMode button[aria-pressed="true"],.segmented button.active,#awardFilters button.active) {
+  background:var(--accent); color:var(--on-accent); border-color:var(--accent); box-shadow:inset 0 -2px var(--accent-strong);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #heatMode button[aria-pressed="true"] :is(b,small) { color:var(--on-accent); }
+/* Older Atlas layer themes use !important gradients; override their surface
+   as well as the label so a selected layer can never become white-on-mint. */
+html:is([data-theme="sunlight"],[data-theme="light"]) #heatMode.heat-mode-carousel button[data-mode][aria-pressed="true"] {
+  background:var(--accent)!important; color:var(--on-accent)!important;
+  border-color:var(--accent-strong)!important; box-shadow:inset 0 -3px var(--accent-strong)!important;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) #heatModeBadge,
+html:is([data-theme="sunlight"],[data-theme="light"]) #heatInsightRange {
+  background:var(--panel2); border-color:var(--rh9-control-border); color:var(--accent);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) :is(.settings-sheet,.awards-sheet,.report-sheet,.route-detail-card,.studio-sheet,.modal-card) {
+  color:var(--text); border-color:var(--rh-border-strong);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) :is(.settings-head,.awards-head,.report-brand,.route-detail-head,.settings-section,.awards-section,.sweep-preview) {
+  color:var(--text); background:var(--panel); border-color:var(--rh-border-soft); box-shadow:var(--rh-shadow-sm);
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) :is(.settings-section-title small,.settings-toggle small,.settings-section p,.awards-section-head small,.calendar-summary-legend,.heat-map-hint,.history-calendar-head p) { color:var(--muted); }
+html[data-theme] :is(.modal,.view) :is(input,select,textarea,button,[role="button"],a):focus-visible,
+html[data-theme] :is(#routeHeatNavigation,#routeHeatHeader,#driveCompactBar) :focus-visible {
+  outline:3px solid var(--accent); outline-offset:2px;
+}
+html:is([data-theme="sunlight"],[data-theme="light"]) :is(input,textarea):not([type=checkbox])::placeholder { opacity:1; color:#50645d; }
+html[data-theme] :is(.settings-section-title,.settings-toggle,.heat-view-deck,.route-tool-section,.awards-section-head,.report-review-section) :is(p,small,h2,h3) { overflow-wrap:anywhere; min-width:0; }
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme] #driveView #driveStopBtn.stop-recorded:not(:focus-visible),#driveView #driveStopBtn.stop-recorded,#driveView :is(.drive-dial-fill,.instrument-needle) { transition:none!important; animation:none!important; }
+}
+@media(forced-colors:active) {
+  #driveView #autoMultiArm button[aria-pressed=true],#drivePackageComposer [aria-pressed=true] { outline:3px double Highlight; }
+  html[data-theme] :is(#driveView,#liveView) button[data-rh-press=down] { outline:3px solid Highlight; }
+  #driveLastActionUndo { color:LinkText; }
+}

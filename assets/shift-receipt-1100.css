@@ -1,0 +1,41 @@
+/* Namespaced, static field receipt; no styles leak into Drive or its tap zones. */
+.shift-receipt{--sr-paper:#15231f;--sr-type:#edf6ee;--sr-sub:#bacbc2;--sr-edge:#49635a;--sr-accent:#8ce2c0;--sr-amber:#f2c281;--sr-wash:#1b3128;display:block;margin:1rem 0;padding:clamp(1rem,3vw,1.45rem);background:var(--sr-paper);border:1px solid var(--sr-edge);border-radius:18px;color:var(--sr-type);font-family:inherit;text-align:left;font-variant-numeric:tabular-nums;box-shadow:none}
+.shift-receipt[hidden]{display:none!important}
+[data-theme="sunlight"] .shift-receipt{--sr-paper:#fffdf5;--sr-type:#172824;--sr-sub:#465950;--sr-edge:#a6b7ab;--sr-accent:#005e4f;--sr-amber:#825018;--sr-wash:#edf1e8}
+.shift-receipt header,.shift-receipt figcaption,.sr11-range{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.shift-receipt :is(h3,figure,ol,dl,dd,dt,p,summary){margin:0;color:var(--sr-type)}
+.shift-receipt header h3{font-size:clamp(1.45rem,4vw,2.1rem);letter-spacing:-.035em;line-height:1.15;font-weight:760}
+.shift-receipt .sr11-kicker,.sr11-stamp{color:var(--sr-accent);letter-spacing:.09em;font-size:.75rem;font-weight:720}
+.sr11-stamp{padding:.3rem .5rem;border:1px solid var(--sr-accent);border-radius:4px}
+.shift-receipt .sr11-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:.75rem;margin:1.05rem 0;padding:.75rem 0;border-block:1px solid var(--sr-edge)}
+.sr11-totals div,.sr11-ledger div{min-width:0}
+.shift-receipt :is(.sr11-totals dt,.sr11-ledger dt,.sr11-note,.sr11-range,.sr11-legend,.sr11-timeline p){color:var(--sr-sub);font-size:.875rem;line-height:1.45}
+.shift-receipt .sr11-totals dd{font-size:clamp(1.3rem,3.5vw,1.7rem);font-weight:740;overflow-wrap:anywhere;line-height:1.2}
+.shift-receipt :is(.sr11-totals small,figcaption small){font-size:.8rem;color:var(--sr-sub);font-weight:500}
+.sr11-ledger div{display:flex;justify-content:space-between;gap:1rem;padding:.26rem 0}
+.sr11-ledger dd{font-size:.95rem;font-weight:650}
+.sr11-ledger div:last-child{border-top:1px dashed var(--sr-edge);margin-top:.24rem;padding-top:.45rem}
+.shift-receipt .sr11-note{padding:.3rem 0 .8rem}
+.shift-receipt figure{border-top:1px solid var(--sr-edge);padding-top:.8rem}
+.shift-receipt figcaption{font-size:.94rem;font-weight:700}
+.sr11-trail{display:block;width:100%;height:3rem;margin:.2rem 0;overflow:visible}
+.sr11-trail path{vector-effect:non-scaling-stroke;fill:none}
+.sr11-base{stroke:var(--sr-edge);stroke-width:1}
+.sr11-mark{stroke:var(--sr-accent);stroke-width:1.25}
+.sr11-mark.sr11-stop{stroke:var(--sr-type);opacity:.8}.sr11-mark.sr11-tote{fill:var(--sr-accent)}
+.sr11-mark.sr11-rescue,.sr11-mark.sr11-sweep,.sr11-mark.sr11-gap{stroke:var(--sr-amber);stroke-width:2}
+.sr11-mark.sr11-rescue{fill:var(--sr-amber)}.sr11-mark.sr11-gap{stroke-dasharray:2 2}.sr11-mark.sr11-pause{stroke-width:3}
+.sr11-legend{display:flex;align-items:center;gap:.35rem .9rem;flex-wrap:wrap;margin:.55rem 0}
+.sr11-legend span{display:inline-flex;align-items:center;gap:.35rem}
+.sr11-legend i{display:inline-block;width:.55rem;height:.55rem;color:var(--sr-accent)}
+.sr11-key-stop{border-left:2px solid var(--sr-type)}.sr11-key-tote{transform:rotate(45deg);background:currentColor}
+.sr11-key-rescue{background:var(--sr-amber);clip-path:polygon(0 0,100% 20%,25% 55%,25% 100%,0 100%)}
+.sr11-key-sweep{border-top:2px solid var(--sr-amber);border-left:2px solid var(--sr-amber);transform:rotate(45deg)}
+.sr11-key-gap{border-left:2px dashed var(--sr-amber)}.sr11-key-pause{border-bottom:3px solid var(--sr-accent)}
+.sr11-timeline summary{cursor:pointer;min-height:44px;align-content:center;font-weight:650;font-size:.9rem}
+.sr11-timeline summary:focus-visible{outline:2px solid var(--sr-accent);outline-offset:2px}
+.shift-receipt .sr11-timeline ol{padding:0 0 .45rem;list-style:none}
+.sr11-timeline li{display:flex;justify-content:space-between;gap:.35rem .8rem;flex-wrap:wrap;padding:.4rem 0;border-top:1px dotted var(--sr-edge);font-size:.875rem}
+.shift-receipt .sr11-comparison{font-size:.9rem;line-height:1.5;padding:.65rem .75rem;background:var(--sr-wash);border-left:3px solid var(--sr-accent)}
+.sr11-comparison b{display:block}
+@media (forced-colors:active){.sr11-mark,.sr11-base{stroke:CanvasText}.sr11-legend i{color:CanvasText}}

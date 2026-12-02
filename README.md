@@ -1,4 +1,21 @@
-# RouteHeat 10.2.1
+# RouteHeat 11.0.0 — Precision in Daylight
+
+RouteHeat is a mobile-first delivery log and pace instrument. The dial shows **delivery stops per hour**, not driving speed. Only interact with RouteHeat while safely parked.
+
+## What's new in 11
+
+- The four location corners and the package buttons below the pace reading stay where you put them. Your saved layout, dial style and package-entry mode carry over. Daylight has solid ivory surfaces, dark lettering and deep teal controls; Night keeps its charcoal palette.
+- On Drive, a press responds on contact; release activates it. Dragging off or cancelling does not finish a stop. The last-action line shows what changed, offers the existing Undo when available, and distinguishes local saving from local confirmation. Cloud sync has its own status. Routine feedback no longer covers the active dial.
+- The **Shift Receipt** in the finish report and History separates delivered stops, locations and counted packages. It reconciles rescues and handoffs against the plan and marks known breaks and GPS gaps instead of filling them in.
+
+See [change log](CHANGELOG.md) and [release checks and device-test checklist](RELEASE-CHECKS.md). Version 11 is a web update for the existing GitHub Pages installation; it makes no Android or backend changes.
+
+## Back up, install and roll back on the existing site
+
+1. **Back up while parked, between routes.** On the device with the routes, check History for your last finish. Go to **Settings → Data protection → Portable .routeheat backup → Create backup**. Save the downloaded file to Files or another location off the phone and check that it is nonempty. **Preview import** lets you inspect a backup without confirming an import. A CSV or a cloud-sync indicator is not a substitute for this file.
+2. **Upload the contents, not the ZIP.** Extract `RouteHeat-11.0.0-GitHub-Pages.zip`. In **John1017rm/RouteHeat → Code → main → Add file → Upload files**, upload the extracted root contents **including the whole assets folder**. The root must show `index.html`, `sw.js` and `manifest.webmanifest` beside `assets/`, not inside an extra folder. Commit the replacements together to the existing Pages source. Do not delete unrelated files, make a second repository, change Pages settings or upload the ZIP as a single file. No Android upload, Supabase SQL or permission change is needed.
+3. **Take the update after the shift.** Wait for the repository's Pages deployment to finish. Park, finish any open route and check that it is in History. Open the existing RouteHeat site online, then close **all** RouteHeat Safari tabs and home-screen windows. Reopen the same installation online. If its update notice is still present, apply it while parked with no route active. In Settings look for **What's new in RouteHeat 11.0.0**; check History and Drive layout before starting another route. If it still shows v10, recheck the Pages deployment, then close/reopen online. **Do not clear website data or remove the iPhone home-screen app.**
+4. **Roll back the software, not your routes.** Between routes make a fresh portable backup, keep both backup files, and revert the deployment commit on the same branch. For a single upload commit, on an up-to-date local `main` use `git revert <v11-upload-commit>`, inspect the result, then push that revert to your existing repository. The verified pre-v11 web revision was `a9078b7dc8bf92e44b4ffc0470464c30c0c228d8`. Preserve unrelated newer edits; do not hard-reset the branch. After Pages redeploys, close every RouteHeat window and reopen online. Verify Settings shows 10.2.1 and inspect History. Rollback does not require a database change, clearing local storage or importing a backup. If records appear missing, preserve the device copy and inspect the backup with **Preview import** before deciding whether to restore.
 
 ## 10.2.1 iPhone responsiveness
 
@@ -15,11 +32,7 @@ On an active route, the visible clock still ticks every second. Forecasts and ot
 - **Most delivered stop:** nearby same-route stops no longer split repeat-visit clusters. Spatial grouping retains every mapped stop, but counts at most one route visit per GPS area. Filters still apply. Nearby addresses can share an approximate 32 m area; this is not an exact address lookup.
 - **Less repeated work:** hidden maps defer drawing without stopping GPS capture or save checkpoints. Route drawing prepares track data once; phase readers no longer normalize the full route each tick. Stop confirmation precedes optional award calculations, which reuse a history snapshot. Pro edge lighting is static rather than a continuously animated screen-sized filter.
 
-### Updating GitHub Pages
-
-Export a full backup first, outside an active route. Unzip the GitHub Pages download and upload its **contents**, including the complete `assets` folder, into the existing repository root. Replace matching files together; do not upload the ZIP itself or put the files inside another folder. Keep your existing Pages branch/folder settings. Once deployed, open online and apply the update while parked. Settings should show 10.2.1. Do not clear browser/site data or remove the iPhone home-screen app to refresh it.
-
-### Verification and device test
+### Verification and device test (10.2.x)
 
 Automated model, clustering, asset/cache and syntax checks are in the supplied `qa-1020.mjs` workspace script. Independent old/new route-drawing checks produced identical line segments for a 203-stop / 6,000-point fixture while reducing full track preparation from 205 passes to one. This is not a claim about measured iPhone frame rates or battery life. Test a cool phone first, then a normal workday; note view/layout, stop count, GPS point count and save status when lag happens. Keep the phone out of direct sun. Web/PWA GPS still depends on foreground execution and iOS permissions; this release cannot make Safari record continuously while suspended. Use one active tracking device per route to avoid concurrent-edit conflicts.
 

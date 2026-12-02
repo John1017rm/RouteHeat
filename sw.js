@@ -1,4 +1,4 @@
-const CACHE = 'routeheat-v1021-r1';
+const CACHE = 'routeheat-v1100-r1';
 const APP = [
   "./index.html",
   "./privacy.html",
@@ -45,7 +45,11 @@ const APP = [
   "./assets/routeheat-tote-sound.js?v=10.2.0-r2",
   "./assets/drive-1020.css?v=10.2.1-r1",
   "./assets/routeheat-drive-1020.js?v=10.2.1-r1",
-  "./assets/app.js?v=10.2.1-r1",
+  "./assets/precision-1100.css?v=11.0.0-r1",
+  "./assets/shift-receipt-1100.css?v=11.0.0-r1",
+  "./assets/routeheat-action-1100.js?v=11.0.0-r1",
+  "./assets/shift-receipt-1100.js?v=11.0.0-r1",
+  "./assets/app.js?v=11.0.0-r1",
   "./assets/cloud.js?v=10.2.0-r2",
   "./assets/routeheat-storage.js?v=10.2.1-r1",
   "./assets/vendor/leaflet/images/layers.png",
@@ -61,13 +65,21 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('message', event => {
-  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  // Old shells flush on a short timeout, even during a shift. Do not honor
+  // their unguarded messages. Closing every window still promotes normally.
+  if (event.data?.type !== 'SKIP_WAITING' || event.data?.betweenRoutes !== true) return;
+  event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    const windows = (await self.clients.matchAll({type:'window',includeUncontrolled:true}))
+      .filter(client => client.url.startsWith(scope));
+    if(windows.length === 1 && windows[0].id === event.source?.id) await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key.startsWith('routeheat-') && key !== CACHE).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => /^routeheat-v\d+-r\d+$/.test(key) && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
