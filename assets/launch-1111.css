@@ -1,0 +1,7 @@
+/* Keep the familiar launch mark; never add an artificial loading interval. */
+.launch-screen .launch-version {position:relative;margin-top:12px;color:#b8cfc5;
+  font:650 .75rem/1.25 system-ui,sans-serif;letter-spacing:.055em;font-variant-numeric:tabular-nums;}
+html[data-theme=sunlight] .launch-screen .launch-version {color:#365b50;}
+.session-build {display:grid;gap:.24rem;padding:.8rem 0;text-align:start;font-size:.88rem;}
+.session-build>span {color:var(--text);line-height:1.4;}
+.session-build>small {color:var(--muted);line-height:1.4;}

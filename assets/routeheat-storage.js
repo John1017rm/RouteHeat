@@ -372,9 +372,10 @@ export function createRouteHeatStorage(options = {}) {
           values: normalized,
           checksum: routeHeatChecksum(normalized)
         };
-        if (snapshotValid(primary, validateValues)) state.put({...primary, key: PREVIOUS_KEY});
+        const previousValid = snapshotValid(primary, validateValues);
+        if (previousValid) state.put({...primary, key: PREVIOUS_KEY});
         state.put(nextSnapshot);
-        const previousValues = snapshotValid(primary, validateValues) ? primary.values : {};
+        const previousValues = previousValid ? primary.values : {};
         const changedKeys = keys.filter(key => previousValues[key] !== normalized[key]);
         journal.put({
           sequence: nextSnapshot.sequence,
@@ -542,7 +543,15 @@ export function createRouteHeatStorage(options = {}) {
       // Recovery candidates need an actual draft. Do not repeatedly hash (or
       // retain) both complete history snapshots when neither contains one.
       const activeCurrent = activeCurrentSnapshot(records.activeCurrent);
-      initialRecoverySnapshots=[records.primary,records.previous,activeCurrent,...records.activeCheckpoints.map(checkpointSnapshot)].filter(snapshot=>snapshot?.values?.[activeKey]&&snapshotValid(snapshot,validateValues));
+      // Retain the verified draft, not two unrelated lifetime histories until
+      // the tab closes. The complete source snapshots stay untouched in IDB.
+      initialRecoverySnapshots=[records.primary,records.previous,activeCurrent,...records.activeCheckpoints.map(checkpointSnapshot)]
+        .filter(snapshot=>snapshot?.values?.[activeKey]&&snapshotValid(snapshot,validateValues))
+        .map(snapshot=>{
+          if(Object.keys(snapshot.values).length===1)return snapshot;
+          const values={[activeKey]:snapshot.values[activeKey]};
+          return {...snapshot,values,sourceChecksum:snapshot.checksum,checksum:routeHeatChecksum(values)};
+        });
       const primary = bestValidSnapshot(records);
       sequence = Math.max(0, Number(primary?.sequence) || 0, Number(records.activeCurrent?.sequence) || 0, ...(records.activeCheckpoints || []).map(item => Number(item?.sequence) || 0));
       const localChecksum = routeHeatChecksum(localValues);
@@ -632,7 +641,7 @@ export function createRouteHeatStorage(options = {}) {
     const recoverable=snapshot=>{if(!snapshot?.values?.[activeKey]||!snapshotValid(snapshot,validateValues))return false;const meta=activeRouteMeta(snapshot.values[activeKey]);if(!meta)return false;if(!clearedAt)return true;const sameTarget=!clearedRouteId||meta.routeId===clearedRouteId;return !sameTarget||Number(snapshot.sequence)>clearedSequence&&meta.updatedAt>clearedAt;};
     const snapshots=[...initialRecoverySnapshots,current.primary,current.previous,activeCurrent,...activeSnapshots].filter(recoverable);
     const unique=new Map();
-    snapshots.forEach(snapshot=>unique.set(`${snapshot.sequence}:${snapshot.checksum}`,snapshot));
+    snapshots.forEach(snapshot=>unique.set(`${snapshot.sequence}:${snapshot.sourceChecksum||snapshot.checksum}`,snapshot));
     return [...unique.values()].sort((first,second)=>(Number(second.logicalClock)||0)-(Number(first.logicalClock)||0)||(Number(second.sequence)||0)-(Number(first.sequence)||0));
   };
 
@@ -711,16 +720,30 @@ export function createRouteHeatStorage(options = {}) {
 
   const utf8Bytes = value => {
     const text = typeof value === 'string' ? value : JSON.stringify(value ?? null);
-    try { return new TextEncoder().encode(text).byteLength; } catch { return text.length * 2; }
+    let bytes=text.length;
+    for(let i=0;i<text.length;i++){
+      const u=text.charCodeAt(i);
+      if(u<0x80)continue;
+      if(u<0x800){bytes++;continue;}
+      if(u>=0xd800&&u<=0xdbff&&i+1<text.length){const v=text.charCodeAt(i+1);if(v>=0xdc00&&v<=0xdfff){bytes+=2;i++;continue;}}
+      bytes+=2;
+    }
+    return bytes;
   };
 
   const stats = async () => {
     if (!database) return {backend, logicalBytes: 0, stateBytes: 0, checkpointBytes: 0, journalBytes: 0, checkpoints: 0, journalEntries: 0};
-    const records = await stateRecords();
-    const stateBytes = [records.primary, records.previous, records.activeCurrent].filter(Boolean).reduce((total, item) => total + utf8Bytes(item), 0);
-    const checkpointBytes = (records.activeCheckpoints || []).reduce((total, item) => total + utf8Bytes(item), 0);
-    const journalBytes = (records.journal || []).reduce((total, item) => total + utf8Bytes(item), 0);
-    return {backend, logicalBytes: stateBytes + checkpointBytes + journalBytes, stateBytes, checkpointBytes, journalBytes, checkpoints: records.activeCheckpoints.length, journalEntries: records.journal.length};
+    // Same logical totals, one cursor value at a time in a single consistent
+    // read-only transaction. No getAll of every GPS/history copy for a label.
+    const tx=database.transaction([STATE_STORE,ACTIVE_CHECKPOINT_STORE,JOURNAL_STORE],'readonly'),done=transactionDone(tx);
+    const measure=(store,allowed)=>new Promise((resolve,reject)=>{
+      let bytes=0,count=0;const req=tx.objectStore(store).openCursor();
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{const cursor=req.result;if(!cursor){resolve({bytes,count});return;}
+        if(!allowed||allowed.has(cursor.key)){bytes+=utf8Bytes(cursor.value);count++;}cursor.continue();};
+    });
+    const [state,checkpoint,journal]=await Promise.all([measure(STATE_STORE,new Set([PRIMARY_KEY,PREVIOUS_KEY,ACTIVE_CURRENT_KEY])),measure(ACTIVE_CHECKPOINT_STORE),measure(JOURNAL_STORE),done]);
+    return {backend,logicalBytes:state.bytes+checkpoint.bytes+journal.bytes,stateBytes:state.bytes,checkpointBytes:checkpoint.bytes,journalBytes:journal.bytes,checkpoints:checkpoint.count,journalEntries:journal.count};
   };
 
   const optimize = async () => {

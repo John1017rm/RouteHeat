@@ -1,0 +1,36 @@
+/* Same dial, two legible scales: a performance arc, or a numbered instrument.
+   All marks are inside the decorative SVG, never on top of the touch surface. */
+#driveView .pace-goal-notch {
+  fill:var(--inst-ink,currentColor);stroke:var(--inst-base,var(--panel));
+  stroke-width:1.8;stroke-linejoin:round;pointer-events:none;
+}
+#driveView .pace-heritage-notch {
+  fill:#fff6d3;stroke:#23302e;transform:rotate(var(--pace-goal-angle,-120deg));transform-origin:160px 160px;
+}
+#driveView .pace-heritage-track,#driveView .pace-heritage-fill {
+  fill:none;stroke-width:4;stroke-linecap:round;pointer-events:none;
+}
+#driveView .pace-heritage-track {stroke:currentColor;opacity:.30;stroke-dasharray:66.6667 100;}
+#driveView .pace-heritage-fill {stroke:var(--drive-edge-color,var(--accent));stroke-dasharray:var(--heritage-arc,0 100);}
+#driveView[data-drive-dial="orbit"] .drive-dial-track {stroke-dasharray:75 100;}
+#driveView[data-drive-dial="panel"] .drive-dial-gauge {opacity:.85;}
+/* Keep Flight Deck's horizon out of the digital reading and package caption.
+   The aviation marks remain visible on both shoulders of the face. */
+html[data-theme] #driveView[data-drive-dial="flight"] #driveStopBtn {
+  background:linear-gradient(90deg,transparent 12%,#163440 32%,#163440 68%,transparent 88%),
+    linear-gradient(#164963 0 44%,#7397a0 44% 45%,#202e39 45% 100%)!important;
+}
+#driveView[data-route-state="idle"] :is(.pace-goal-notch,.pace-heritage-fill),
+#driveView #driveStopBtn[data-has-pace="false"] :is(.drive-dial-fill,.pace-heritage-fill,.instrument-needle) {visibility:hidden;}
+#driveView[data-route-state="paused"] .pace-heritage-fill {opacity:.60;}
+#paceScaleHelp {display:block;color:var(--muted);font-size:.8rem;line-height:1.4;font-weight:500;letter-spacing:normal;text-transform:none;}
+@media (prefers-reduced-motion:no-preference){
+  #driveView :is(.drive-dial-fill,.pace-heritage-fill){transition:stroke-dasharray .24s ease-out,stroke .24s ease-out;}
+}
+@media (prefers-reduced-motion:reduce) {
+  #driveView :is(.drive-dial-fill,.pace-heritage-fill,.instrument-needle) {transition:none!important;transition-duration:0s!important;}
+}
+@media (forced-colors:active) {
+  #driveView .pace-goal-notch {fill:CanvasText;stroke:Canvas;}
+  #driveView .pace-heritage-fill {stroke:Highlight;}
+}

@@ -1,5 +1,13 @@
 # RouteHeat changelog
 
+## 11.1.1 — Speed and reliability
+
+- Prioritize bottom-tab selection; defer hidden or secondary panels, history archive creation and initial Live map work. Reclaim the offscreen Atlas hotspot canvas while preserving map filters and position.
+- Added a version to the launch screen and a local, browser-reported launch note in Settings. Removed the automatic release-notes interruption. The same cloud SDK is bundled locally under its MIT license; no CDN is required for the cached shell.
+- Live pace number, ring and goal indicator now share the active-time clock; the ring extends above goal and works on the heritage styles. No additional GPS watcher or save operation.
+- The stop clock opens a bounded, offline chart with distinct measured/estimated/unknown time and inter-stop intervals. No route migration or backfill.
+- Reduced unnecessary snapshot retention, repeated history processing, and allocation while measuring storage. The original verifications, recovery copies and checkpoint/finish guarantees remain in place.
+
 ## 11.1.0 — The Driver’s Instrument
 
 - Removed the fixed green/amber Pro frame. The pace ring carries the glow; location and package keys gain raised faces and a visible depressed state. The pace label has dedicated space away from dial markings. Reduced motion retains press contrast without the travel animation.

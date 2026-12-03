@@ -1,0 +1,77 @@
+/* The clock retains its instrument face and footprint. Its real hit surface,
+   not an overlay over neighboring controls, is at least 44px high. */
+html[data-theme] #driveView button#driveStopClock {
+  cursor:pointer;font-family:inherit;touch-action:manipulation;min-height:44px;
+  min-width:44px;margin-block:max(0px,calc(.3rem - 4px));text-transform:none;
+}
+html[data-theme] #driveView button#driveStopClock::after {
+  content:"";order:3;flex:0 0 16px;width:16px;height:16px;background:var(--inst-secondary,currentColor);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v13h14M6 12l3-4 3 2 4-6'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+html[data-theme] #driveView button#driveStopClock[aria-disabled=true] {cursor:default;}
+html[data-theme] #driveView button#driveStopClock[aria-disabled=true]::after {opacity:.45;}
+html[data-theme] #driveView button#driveStopClock:focus-visible,.rh-stop-chart :is(button,summary):focus-visible {
+  outline:3px solid var(--accent,#66dcb6);outline-offset:2px;
+}
+.rh-stop-chart {
+  --st-fg:#eff9f5;--st-bg:#10201f;--st-dim:#b8ccc6;--st-surface:#192d2a;
+  --st-line:#48655e;--st-bright:#8ee2bf;--st-solid:#73cda9;--st-tick:#abc5bc;
+  color:var(--st-fg);background:var(--st-bg);width:min(29rem,calc(100vw - 1.4rem));
+  box-sizing:border-box;border:1px solid var(--st-line);border-radius:1.25rem;padding:1.1rem 1.15rem .8rem;
+  max-height:calc(100vh - 2rem);max-height:calc(100dvh - max(1rem,env(safe-area-inset-top)) - max(1rem,env(safe-area-inset-bottom)));
+  margin:auto;overflow:auto;overscroll-behavior:contain;box-shadow:0 12px 55px #0005;
+  text-align:left;line-height:1.36;color-scheme:dark;font:400 1rem/1.36 system-ui,sans-serif;
+}
+html:is([data-theme=sunlight],[data-theme=light]) .rh-stop-chart {
+  --st-fg:#152d28;--st-bg:#f9f8f0;--st-dim:#405a52;--st-surface:#edf0e8;
+  --st-line:#a1b3a8;--st-bright:#075d49;--st-solid:#25836c;--st-tick:#667e72;color-scheme:light;
+}
+.rh-stop-chart::backdrop {background:#07120edd;}
+.rh-stop-chart [hidden] {display:none!important;}
+.rh-stop-chart .st-head,.rh-stop-chart .st-plot-head,.rh-stop-chart .st-page {
+  display:flex;align-items:center;justify-content:space-between;gap:.5rem;
+}
+.rh-stop-chart .st-head {align-items:flex-start;}
+.rh-stop-chart .st-kicker {margin:0;color:var(--st-bright);font-size:.75rem;letter-spacing:.12em;font-weight:760;}
+.rh-stop-chart h2 {margin:.16rem 0 .1rem;color:var(--st-fg);font:750 1.8rem/1.12 system-ui,sans-serif;letter-spacing:-.035em;}
+.rh-stop-chart h3 {margin:0;color:var(--st-fg);font:730 1rem/1.25 system-ui,sans-serif;letter-spacing:-.01em;}
+.rh-stop-chart #st-times-sub,.rh-stop-chart .st-empty {color:var(--st-dim);font-size:.91rem;margin:.55rem 0 .85rem;}
+.rh-stop-chart button {appearance:none;cursor:pointer;min-width:44px;min-height:44px;padding:.45rem .6rem;border:1px solid var(--st-line);
+  background:var(--st-surface);color:var(--st-fg);border-radius:.6rem;font:680 .86rem/1.2 system-ui,sans-serif;text-transform:none;}
+.rh-stop-chart .st-close {font-size:1.45rem;line-height:1;flex:none;}
+.rh-stop-chart .st-switch {display:flex;flex-wrap:wrap;gap:4px;padding:3px;background:var(--st-surface);border:1px solid var(--st-line);border-radius:.8rem;}
+.rh-stop-chart .st-switch button {flex:1 1 6rem;min-width:0;white-space:normal;overflow-wrap:anywhere;border-color:transparent;background:transparent;}
+.rh-stop-chart .st-switch button[aria-pressed=true] {border-color:var(--st-bright);color:var(--st-fg);background:var(--st-bg);box-shadow:inset 0 -2px var(--st-bright);}
+.rh-stop-chart :is(.st-summary,.st-plot) {background:var(--st-surface);}
+.rh-stop-chart .st-summary {display:grid;grid-template-columns:1fr 1fr;gap:.55rem;padding:.75rem .8rem .6rem;border-radius:.8rem .8rem 0 0;margin-top:.85rem;}
+.rh-stop-chart .st-summary div {min-width:0;}
+.rh-stop-chart .st-summary span,.rh-stop-chart #st-scale,.rh-stop-chart #st-window {color:var(--st-dim);font-size:.78rem;}
+.rh-stop-chart .st-summary b {display:block;font:750 1.34rem/1.2 system-ui,sans-serif;color:var(--st-fg);letter-spacing:-.035em;font-variant-numeric:tabular-nums;}
+.rh-stop-chart .st-plot {container-type:inline-size;border-radius:0 0 .8rem .8rem;padding:.65rem .8rem .65rem;border-top:1px solid var(--st-line);}
+.rh-stop-chart .st-plot-head {align-items:baseline;flex-wrap:wrap;}
+.rh-stop-chart .st-bars,.rh-stop-chart .st-axis {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;}
+.rh-stop-chart .st-bars {height:5.75rem;align-items:stretch;margin-top:.65rem;border-bottom:1px solid var(--st-line);
+  background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),color-mix(in srgb,var(--st-line) 45%,transparent) calc(25% - 1px) 25%);}
+.rh-stop-chart .st-bar {display:flex;align-items:flex-end;justify-content:center;min-width:0;}
+.rh-stop-chart .st-bar i,.rh-stop-chart .st-key i {display:block;background:var(--st-solid);}
+.rh-stop-chart .st-bar i {min-height:1px;width:min(72%,1.8rem);border-radius:3px 3px 0 0;}
+.rh-stop-chart .estimate i {background:repeating-linear-gradient(135deg,var(--st-tick) 0 2px,transparent 2px 5px);border:1px solid var(--st-tick);}
+.rh-stop-chart .missing i {border:0;border-top:2px dashed var(--st-tick);height:1px;min-height:0;background:none;border-radius:0;}
+.rh-stop-chart .st-axis {margin:.23rem 0;text-align:center;color:var(--st-dim);font-size:.72rem;font-variant-numeric:tabular-nums;}
+.rh-stop-chart .st-axis span {justify-self:center;white-space:nowrap;}
+.rh-stop-chart .st-legend {display:flex;flex-wrap:wrap;gap:.25rem .7rem;margin:.6rem 0 0;color:var(--st-dim);font-size:.75rem;}
+.rh-stop-chart .st-key {display:flex;align-items:center;gap:.3rem;}
+.rh-stop-chart .st-key i {width:.72rem;height:.55rem;box-sizing:border-box;}
+.rh-stop-chart .st-key.missing i {height:1px;}
+.rh-stop-chart .st-page {padding:.65rem 0;flex-wrap:wrap;}
+.rh-stop-chart .st-page button:disabled {cursor:default;color:var(--st-dim);background:transparent;border-style:dashed;}
+.rh-stop-chart .st-details summary {min-height:44px;align-content:center;padding:.5rem 0;color:var(--st-bright);font-weight:700;cursor:pointer;border-top:1px solid var(--st-line);}
+.rh-stop-chart table {width:100%;border-collapse:collapse;font-size:.82rem;color:var(--st-fg);}
+.rh-stop-chart caption {text-align:left;color:var(--st-dim);padding:.3rem 0;}
+.rh-stop-chart :is(td,th) {background:none;border:0;border-bottom:1px solid var(--st-line);padding:.34rem .25rem;text-align:left;overflow-wrap:anywhere;}
+.rh-stop-chart .st-time {font-variant-numeric:tabular-nums;}
+.rh-stop-chart footer {margin:.5rem 0 0;padding:0;background:none;color:var(--st-dim);font-size:.76rem;}
+@media (max-width:350px){.rh-stop-chart {padding:.8rem;}.rh-stop-chart .st-axis span:nth-child(2n):not(:last-child) {visibility:hidden;}}
+@container (max-width:19em){.rh-stop-chart .st-axis span:not(:first-child):not(:last-child):not(:nth-child(6)){visibility:hidden;}
+  .rh-stop-chart .st-axis span:first-child{justify-self:start;}.rh-stop-chart .st-axis span:last-child{justify-self:end;}}
+@media (forced-colors:active){.rh-stop-chart .st-bars i {border:2px solid CanvasText;}.rh-stop-chart .st-switch button[aria-pressed=true]{outline:2px solid Highlight;}}

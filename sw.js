@@ -1,4 +1,4 @@
-const CACHE = 'routeheat-v1110-r1';
+const CACHE = 'routeheat-v1111-r1';
 const APP = [
   "./index.html",
   "./privacy.html",
@@ -53,9 +53,16 @@ const APP = [
   "./assets/drive-info-1110.css?v=11.1.0-r1",
   "./assets/routeheat-layout-library-1110.css?v=11.1.0-r1",
   "./assets/routeheat-layout-library-1110.js?v=11.1.0-r1",
-  "./assets/app.js?v=11.1.0-r1",
+  "./assets/routeheat-nav-1111.css?v=11.1.1-r1",
+  "./assets/pace-instrument-1111.css?v=11.1.1-r1",
+  "./assets/routeheat-stop-times-1111.css?v=11.1.1-r1",
+  "./assets/launch-1111.css?v=11.1.1-r1",
+  "./assets/launch-1111.js?v=11.1.1-r1",
+  "./assets/routeheat-stop-times-1111.js?v=11.1.1-r1",
+  "./assets/vendor/supabase-2.112.3/supabase.js",
+  "./assets/app.js?v=11.1.1-r1",
   "./assets/cloud.js?v=10.2.0-r2",
-  "./assets/routeheat-storage.js?v=10.2.1-r1",
+  "./assets/routeheat-storage.js?v=11.1.1-r1",
   "./assets/vendor/leaflet/images/layers.png",
   "./assets/vendor/leaflet/images/layers-2x.png",
   "./assets/vendor/leaflet/images/marker-icon.png",
@@ -64,9 +71,25 @@ const APP = [
 ];
 const STATIC_DESTINATIONS = new Set(['style', 'script', 'image', 'font', 'manifest']);
 
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP)));
-});
+async function prepareShell() {
+  const next=await caches.open(CACHE),priorName='routeheat-v1110-r1';
+  // Only trust an exact *versioned URL* in this app's previous complete
+  // shell. Never reuse HTML, manifest, unversioned icons, or newer code by name.
+  if(!(await caches.has(priorName))){await next.addAll(APP);return;}
+  const prior=await caches.open(priorName),fetchList=[];
+  for(const entry of APP){
+    const url=new URL(entry,self.location.href);
+    if(entry.startsWith('./assets/') && url.searchParams.has('v')){
+      const hit=await prior.match(url.href);
+      if(hit?.ok){await next.put(url.href,hit);continue;}
+    }
+    fetchList.push(entry);
+  }
+  // An unavailable required file still fails installation. The previous
+  // active worker and its cache keep serving the complete older release.
+  if(fetchList.length)await next.addAll(fetchList);
+}
+self.addEventListener('install', event => {event.waitUntil(prepareShell());});
 
 self.addEventListener('message', event => {
   // Old shells flush on a short timeout, even during a shift. Do not honor

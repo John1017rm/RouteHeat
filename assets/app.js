@@ -224,7 +224,7 @@
     routeLayer = L.layerGroup().addTo(map);
     drawDeliveryAreaBoundaries(map,deliveryAreaLiveLayer);
     map.on('dragstart',()=>{followMap=false;$('#gpsStatus').textContent='Map follow paused';});
-    setTimeout(() => map.invalidateSize(), 100);
+    setTimeout(() => {if(liveMapVisible())map.invalidateSize({pan:false});}, 100);
   }
 
   const deletionTimeKey = value => {
@@ -440,7 +440,7 @@
   async function initDurableStorage(){
     const appearanceRevision=driveAppearanceRevision;
     try{
-      const module=await import('./routeheat-storage.js?v=10.2.1-r1');
+      const module=await import('./routeheat-storage.js?v=11.1.1-r1');
       durableStorage=module.createRouteHeatStorage({keys:DURABLE_STORAGE_KEYS,arrayKeys:DURABLE_ARRAY_KEYS,objectKeys:DURABLE_OBJECT_KEYS,journalLimit:40,activeKey:ACTIVE_ROUTE_STORE,historyKey:STORE,activeCheckpointLimit:8,getLogicalClock:durableLogicalClock,onStatus:setDurableStorageStatus});
       const result=await durableStorage.init();durableStorageReady=true;hydrateDriveAppearance(result,appearanceRevision);
       const historyFailure=(result.failures||[]).some(item=>item?.key===STORE),activeFailure=(result.failures||[]).some(item=>item?.key===ACTIVE_ROUTE_STORE),journalHistoryRaw=result.snapshot?.values?.[STORE],journalActiveRaw=result.snapshot?.values?.[ACTIVE_ROUTE_STORE];
@@ -687,8 +687,12 @@
     const reopenedCheckpointId=route?.reopenedForRescue&&route.id!=null?String(route.id):null;
     const withoutReopenedCheckpoint=items=>reopenedCheckpointId?items.filter(item=>String(item.id)!==reopenedCheckpointId):items;
     saved=saved.map(normalizeRouteData).filter(Boolean);
-    const beforeHydration=JSON.stringify(saved);saved=hydratePendingRestores(saved,ledger,queue);assignRouteFamilies(saved);
-    if(JSON.stringify(saved)!==beforeHydration){
+    // Restore hydration may only replace/append entries. Family assignment may
+    // only replace routeFamily. Comparing those exact changes avoids allocating
+    // two serialized copies of every GPS trail on an ordinary history read.
+    const beforeHydration=saved, previousFamilies=saved.map(item=>JSON.stringify(item.routeFamily));
+    saved=hydratePendingRestores(saved,ledger,queue);assignRouteFamilies(saved);
+    if(saved.length!==beforeHydration.length||saved.some((item,i)=>item!==beforeHydration[i]||JSON.stringify(item.routeFamily)!==previousFamilies[i])){
       const hydratedRaw=JSON.stringify(saved);if(durableHistoryRaw!=null)durableHistoryRaw=hydratedRaw;
       try{localStorage.setItem(STORE,hydratedRaw);}catch{}
       queueDurableCommit('restore-hydration',{[STORE]:hydratedRaw});
@@ -1909,9 +1913,9 @@
     saved.atmosphere=updated;touchRoute(saved,true);all[index]=saved;if(!saveRoutes(all)){toast('Could not save the observation. Try again after freeing device storage.');return false;}
     window.dispatchEvent(new CustomEvent('routeheat:route-saved',{detail:{route:saved,source:'atmosphere'}}));renderHistory();renderOpenAtmosphereCards(routeId);toast(observation?'Your weather observation is saved':'Weather observation removed');return true;
   }
-  function openWhatsNew(force=false){if(!force&&(route||document.querySelector('.modal.open')))return false;whatsNewReturnFocus=document.activeElement;localStorage.setItem(WHATS_NEW_STORE,'11.1.0');const modal=$('#whatsNewModal'),closeButton=$('#closeWhatsNew'),doneButton=$('#doneWhatsNew');closeButton.onclick=()=>closeWhatsNew();doneButton.onclick=()=>closeWhatsNew();modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>doneButton.focus(),0);return true;}
+  function openWhatsNew(force=false){if(!force&&(route||document.querySelector('.modal.open')))return false;whatsNewReturnFocus=document.activeElement;try{localStorage.setItem(WHATS_NEW_STORE,'11.1.1');}catch{}const modal=$('#whatsNewModal'),closeButton=$('#closeWhatsNew'),doneButton=$('#doneWhatsNew');closeButton.onclick=()=>closeWhatsNew();doneButton.onclick=()=>closeWhatsNew();modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>doneButton.focus(),0);return true;}
   function closeWhatsNew(restoreFocus=true){const modal=$('#whatsNewModal'),focus=whatsNewReturnFocus;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');whatsNewReturnFocus=null;if(!document.querySelector('.modal.open'))document.body.classList.remove('modal-scroll-locked');if(restoreFocus&&focus?.isConnected&&focus.getClientRects().length)setTimeout(()=>focus.focus(),0);}
-  function showWhatsNewIfSafe(attempt=0){if(localStorage.getItem(WHATS_NEW_STORE)==='11.1.0'||route)return;if(document.querySelector('.modal.open')){if(attempt<12)setTimeout(()=>showWhatsNewIfSafe(attempt+1),850);return;}openWhatsNew();}
+  // Release notes are available in Settings. Do not put a timed modal over the first navigation gesture.
   function renderOrchestraCard(saved,selector,{compact=false}={}){const card=$(selector);if(!card||!saved||!window.RouteHeatOrchestra)return;card.innerHTML=window.RouteHeatOrchestra.renderCard(saved,{compact});card.hidden=false;}
 
   function freshRoutePosition(position=route?.lastPosition,now=Date.now(),maxAgeMs=60000,maxAccuracy=60){
@@ -1999,7 +2003,14 @@
     const progress=saved=>({stops:saved?.stops?.length||0,track:saved?.track?.length||0,totes:saved?.totes?.length||0,events:(saved?.corrections?.length||0)+(saved?.phases?.length||0),savedAt:Number(saved?.draftSavedAt||saved?.updatedAt||saved?.lastPosition?.timestamp||saved?.stops?.at(-1)?.timestamp||saved?.startedAt)||0});
     const explicitlyReducedAfter=(newer,older)=>{const missing=Math.max(0,(older?.stops?.length||0)-(newer?.stops?.length||0));if(!missing)return false;const olderAt=progress(older).savedAt,newerIds=new Set((newer?.stops||[]).map(stop=>String(stop?.id||'')).filter(Boolean)),missingIds=(older?.stops||[]).map(stop=>String(stop?.id||'')).filter(id=>id&&!newerIds.has(id)),reductions=(newer?.corrections||[]).filter(item=>Number(item?.timestamp)>=olderAt&&['deleted-stop','undo-stop'].includes(String(item?.type))),correctedIds=new Set(reductions.map(item=>String(item?.stopId||'')).filter(Boolean));if(missingIds.length===missing)return missingIds.every(id=>correctedIds.has(id));return new Set(reductions.map(item=>String(item?.stopId||item?.id||item?.timestamp||''))).size>=missing;};
     const better=(candidate,current)=>{if(!current)return true;const a=progress(candidate),b=progress(current);if(a.stops!==b.stops){if(a.stops>b.stops&&explicitlyReducedAfter(current,candidate))return false;return a.stops>b.stops;}if(a.track!==b.track)return a.track>b.track;if(a.totes!==b.totes)return a.totes>b.totes;if(a.events!==b.events)return a.events>b.events;return a.savedAt>b.savedAt;};
-    const journal=snapshots.map(snapshot=>({snapshot,saved:normalizeRouteData(parseStoredJson(snapshot?.values?.[ACTIVE_ROUTE_STORE],null))})).filter(item=>item.saved?.id&&item.saved.startedAt&&!item.saved.endedAt);if(!journal.length)return null;
+    // The primary mirror and several journal entries often carry the exact same
+    // stop/GPS string. Normalize it once; keep the first (newest) metadata.
+    const journal=[],seenDrafts=new Set();
+    for(const snapshot of snapshots){
+      const raw=snapshot?.values?.[ACTIVE_ROUTE_STORE];if(!raw||seenDrafts.has(raw))continue;seenDrafts.add(raw);
+      const saved=normalizeRouteData(parseStoredJson(raw,null));if(saved?.id&&saved.startedAt&&!saved.endedAt)journal.push({snapshot,saved});
+    }
+    if(!journal.length)return null;
     const history=routes().filter(Boolean),anchor=localDraft||journal[0].saved,relevantJournal=journal.filter(item=>sameRoute(item.saved,anchor)),relevantBaseline=baseline.filter(saved=>sameRoute(saved,anchor)),finishedCopies=history.filter(saved=>saved.endedAt&&sameRoute(saved,anchor));if(!relevantJournal.length)return null;let chosenSaved=relevantBaseline[0]||null,chosenSnapshot=null;relevantJournal.forEach(item=>{if(better(item.saved,chosenSaved)){chosenSaved=item.saved;chosenSnapshot=item.snapshot;}});if(!chosenSaved||chosenSaved.endedAt)return null;
     const strongestFinished=finishedCopies.reduce((best,saved)=>better(saved,best)?saved:best,null);if(strongestFinished){const finishedProgress=progress(strongestFinished),unfinishedProgress=progress(chosenSaved);if(explicitlyReducedAfter(strongestFinished,chosenSaved)||finishedProgress.stops>=unfinishedProgress.stops)return null;}
     const stopKey=stop=>stop?.id?`id:${String(stop.id)}`:Number(stop?.timestamp)>0?`time:${Number(stop.timestamp)}`:'',chosenKeys=new Set((chosenSaved.stops||[]).map(stopKey).filter(Boolean)),compatibleGeometry=saved=>{const keys=(saved.stops||[]).map(stopKey);return sameRoute(saved,chosenSaved)&&keys.length<=(chosenSaved.stops?.length||0)&&(keys.length?keys.every(Boolean)&&keys.every(key=>chosenKeys.has(key)):(saved.stops?.length||0)===(chosenSaved.stops?.length||0));};let richest={saved:chosenSaved,snapshot:chosenSnapshot};[...relevantBaseline.map(saved=>({saved,snapshot:null})),...relevantJournal].forEach(item=>{if(compatibleGeometry(item.saved)&&(item.saved.track?.length||0)>(richest.saved.track?.length||0))richest=item;});
@@ -2422,10 +2433,10 @@
     const drive=$('#driveView').classList.contains('active'),live=liveMapVisible();
     if(!drive&&!live)return;
     if(performance.now()>=nextPanelRefresh){renderLive();return;}
-    const elapsed=formatDuration(activeMs(route)),clock=$(drive?'#driveTime':'#routeTime');
+    const activeElapsed=activeMs(route),elapsed=formatDuration(activeElapsed),clock=$(drive?'#driveTime':'#routeTime');
     const label=drive?elapsed.slice(0,5):elapsed+' active time';
     if(clock.textContent!==label)clock.textContent=label;
-    if(drive)renderStopClock();
+    if(drive){paintPaceInstrument(activeElapsed);renderStopClock();}
     renderLongStopReasonPrompt();
   }
   function renderLive(){
@@ -2452,7 +2463,9 @@
     if($('#driveStopClockTime').textContent!==text)$('#driveStopClockTime').textContent=text;
     if($('#driveStopClockNote').textContent!==value.detail)$('#driveStopClockNote').textContent=value.detail;
     if(panel.dataset.state!==value.state)panel.dataset.state=value.state;
+    window.RouteHeatStopTimes?.checkMotion(route);
   }
+  window.RouteHeatStopTimes?.bind(document.getElementById('driveStopClock'),()=>route);
   let pendingSweepRouteId=null;
   function updateSweepPreview(){const completed=route?.stops.length||0,remaining=Math.max(0,(route?.plannedStops||0)-completed),value=Number($('#sweepStops').value);$('#sweepStops').max=remaining;$('#sweepPreview').textContent=completed+' stops completed · '+remaining+' remaining now. After handoff: '+Math.max(0,remaining-(Number.isFinite(value)?Math.max(0,value):0))+' remaining. Unknown transferred packages will make the remaining package plan unknown.';}
   function closeSweep(){pendingSweepRouteId=null;$('#sweepModal').classList.remove('open');$('#sweepModal').setAttribute('aria-hidden','true');$('#driveToolsBtn')?.focus();}
@@ -2481,11 +2494,55 @@
     const coverage=missing?`, ${missing} stop${missing===1?'':'s'} without package counts; ${maxLeft==null?'packages left unknown':'at most '+maxLeft+' packages left'}`:'';
     return `${count} of ${planned} stops, ${remaining} stops left. ${locations}${locPlan!=null?' of '+locPlan:''} locations delivered. ${pkgDone==null?'No packages counted yet':pkgDone+' packages counted'}${packagePlan==null?', package plan unknown':' of '+(packages.partial?'at least ':'')+packagePlan+' planned'}${coverage}${!missing&&pkgDone!=null&&packages.complete&&packagePlan!=null?', '+suffix(pkgDone,packagePlan):''}.`;
   }
+  // The instrument runs on the existing foreground clock. Only changed text
+  // or style values are written. No GPS/history scans, backups, or layout reads.
+  let paceInstrumentParts=null;
+  function paintPaceInstrument(elapsed,packageStats){
+    const d=paceInstrumentParts||(paceInstrumentParts={
+      view:$('#driveView'),face:$('#driveStopBtn'),number:$('#drivePace'),label:$('#drivePaceState'),
+      delta:$('#driveProDelta'),goalText:$('#driveGoal'),description:$('#drivePaceDescription'),
+      numerals:[...document.querySelectorAll('.drive-heritage-gauge .instrument-numerals text')]
+    });
+    if(document.hidden||!d.view.classList.contains('active'))return;
+    const count=route?.stops?.length||0,goal=Number(route?.paceGoal)||20;
+    const actual=count&&elapsed>0?count*3600000/elapsed:0;
+    const valid=Number.isFinite(actual)&&actual>0,display=valid?actual.toFixed(1):'—';
+    const ratio=valid?actual/Math.max(1,goal):0;
+    const state=!route||count<2||!valid?'neutral':ratio>=1.03?'fast':ratio>=.93?'steady':'slow';
+    const text=(el,s)=>{if(el&&el.textContent!==s)el.textContent=s;};
+    const prop=(style,key,s)=>{if(style.getPropertyValue(key)!==s)style.setProperty(key,s);};
+    const ds=d.view.dataset,fs=d.face.style,modern=Math.min(1,ratio/1.5);
+    // Traditional faces retain their printed 0..75 scale at ordinary goals.
+    // Higher goals extend that scale in 25-stop/h steps, rather than burying
+    // the goal marker past the end of the dial.
+    const scale=Math.max(75,Math.ceil(goal*1.5/25)*25);
+    const heritage=valid?Math.min(1,actual/scale):0;
+    if(d.face.dataset.hasPace!==String(valid))d.face.dataset.hasPace=String(valid);
+    if(ds.paceState!==state)ds.paceState=state;
+    const palette=mapPalette(),edge=state==='fast'?palette.fast:state==='steady'?palette.steady:state==='slow'?palette.slow:palette.accent2;
+    prop(d.view.style,'--drive-edge-color',edge);
+    text(d.number,display);
+    text(d.label,!route?'READY':route.pausedAt?'PAUSED':count<2?'LEARNING':state==='fast'?'ABOVE GOAL':state==='steady'?'ON PACE':'BELOW GOAL');
+    const difference=actual-goal;
+    if(packageStats)d.packageSuffix=packageStats.total!=null?' · '+packageTotalLabel(packageStats)+' pkg':'';
+    text(d.goalText,!route?'Set a route goal to begin':(valid?Math.abs(difference).toFixed(1)+'/hr '+(difference>=0?'ahead of ':'behind ')+goal+'/hr goal':'Goal '+goal+'/hr · '+(route.plannedStops||0)+' stops')+(d.packageSuffix||''));
+    if(d.goalText.classList.contains('ahead')!==(valid&&difference>=0))d.goalText.classList.toggle('ahead',valid&&difference>=0);
+    if(d.goalText.classList.contains('behind')!==(valid&&difference<0))d.goalText.classList.toggle('behind',valid&&difference<0);
+    text(d.delta,!route?'SET GOAL':valid?(difference>=0?'+':'')+difference.toFixed(1)+'/HR':'GOAL '+goal+'/HR');
+    prop(fs,'--pace-arc',(modern*75).toFixed(3)+' 100');
+    prop(fs,'--pace-progress',(modern*270).toFixed(2)+'deg');
+    prop(fs,'--instrument-angle',(-120+heritage*240).toFixed(2)+'deg');
+    prop(fs,'--heritage-arc',(heritage*200/3).toFixed(3)+' 100');
+    prop(fs,'--pace-goal-angle',(-120+goal/scale*240).toFixed(2)+'deg');
+    if(d.scale!==scale){d.numerals.forEach((el,i)=>text(el,String(i*scale/5)));d.scale=scale;}
+    text(d.description,!route?'Overall delivery stops per active hour. Start a route to see your pace.':
+      (valid?display+' completed stops per active hour. ':'No pace yet. ')+'Diamond: goal '+goal+' stops per hour. Paused time is excluded.');
+  }
   function renderDrive(sharedEta=null,sharedCoach=null){
     const active=!!route,count=route?.stops.length||0,locations=routeLocations(route),packages=routePackageStats(route),planned=active?Math.max(0,route.plannedStops):0,elapsed=active?activeMs(route):0,last=route?.stops.at(-1),actual=count&&elapsed?pace(elapsed/count):0,remaining=active?Math.max(0,planned-count):0,paused=!!route?.pausedAt,rawProgress=active?(planned?count/planned*100:100):0,barProgress=Math.min(100,rawProgress),eta=active?(sharedEta||etaEstimate(route)):null,coach=sharedCoach||smartCoachInsight(route,eta);
-    $('#driveState').textContent=!active?'Ready to start':paused?'Route paused':routeRescuePhases(route).length?`${currentRoutePhase(route)?.label||'Rescue'} in progress`:'Route in progress';$('#drivePace').textContent=actual?actual.toFixed(1):'—';$('#driveStops').textContent=active?`${count} / ${locations}`:'0 / 0';$('#driveTime').textContent=formatDuration(elapsed).slice(0,5);$('#driveLast').textContent=last?`${pace(last.segmentMs).toFixed(1)}/hr`:'—';$('#driveFinish').textContent=active?(eta?.label||'—'):'—';const driveConfidence=$('#driveEtaConfidence');if(driveConfidence){driveConfidence.className=`eta-confidence ${active?eta?.confidence||'low':'waiting'}`;driveConfidence.textContent=active?`${eta.confidence} confidence`:'Starts after stop data';}const driveCoach=$('#driveCoach');if(driveCoach){driveCoach.hidden=!active;driveCoach.className=`drive-coach coach-insight ${coach.tone}`;const title=driveCoach.querySelector('b'),message=driveCoach.querySelector('p');if(title)title.textContent=coach.title;if(message)message.textContent=coach.text;}
+    $('#driveState').textContent=!active?'Ready to start':paused?'Route paused':routeRescuePhases(route).length?`${currentRoutePhase(route)?.label||'Rescue'} in progress`:'Route in progress';$('#driveStops').textContent=active?`${count} / ${locations}`:'0 / 0';$('#driveTime').textContent=formatDuration(elapsed).slice(0,5);$('#driveLast').textContent=last?`${pace(last.segmentMs).toFixed(1)}/hr`:'—';$('#driveFinish').textContent=active?(eta?.label||'—'):'—';const driveConfidence=$('#driveEtaConfidence');if(driveConfidence){driveConfidence.className=`eta-confidence ${active?eta?.confidence||'low':'waiting'}`;driveConfidence.textContent=active?`${eta.confidence} confidence`:'Starts after stop data';}const driveCoach=$('#driveCoach');if(driveCoach){driveCoach.hidden=!active;driveCoach.className=`drive-coach coach-insight ${coach.tone}`;const title=driveCoach.querySelector('b'),message=driveCoach.querySelector('p');if(title)title.textContent=coach.title;if(message)message.textContent=coach.text;}
     const delivered=window.RouteHeatPackages?.summary(route),progress=$('#driveProgress');progress.setAttribute('aria-valuemax',String(planned||100));progress.setAttribute('aria-valuenow',String(active?Math.min(count,planned):0));progress.setAttribute('aria-valuetext',driveWorkloadReadout(active,count,locations,planned,remaining,packages,delivered));$('#driveProgressFill').style.width=`${barProgress}%`;$('#driveProgressPercent').textContent=active?`${Math.round(rawProgress)}%`:'0%';$('#driveProgressCount').textContent=active?`${count} of ${planned} stops · ${locations} location${locations===1?'':'s'}${delivered?.countedStops?` · ${delivered.delivered}${delivered.complete?'':'+'}${packages.total!=null?`/${packageTotalLabel(packages)}`:''} pkg`:packages.total!=null?` · ${packageTotalLabel(packages)} planned pkg`:''}`:'0 of 0 stops';$('#driveProgressLeft').textContent=!active?'Set your stop goal to begin':remaining?`${remaining} stop${remaining===1?'':'s'} left`:count>planned?`${count-planned} beyond today’s goal`:'Stop goal reached';progress.classList.toggle('complete',active&&remaining===0);
-    const goal=$('#driveGoal'),stopButton=$('#driveStopBtn'),stopDisabled=!active||paused,nextStop=active?route.amazon.nextStopNumber:1,paceProgress=active&&actual?Math.min(100,actual/Math.max(1,route.paceGoal)*100)*3.6:0;goal.className='drive-goal';if(active){const delta=actual-route.paceGoal,packageGoal=packages.total!=null?` · ${packageTotalLabel(packages)} pkg`:'';goal.textContent=count?`${Math.abs(delta).toFixed(1)}/hr ${delta>=0?'ahead of':'behind'} ${route.paceGoal}/hr goal${packageGoal}`:`Goal ${route.paceGoal}/hr · ${planned} stops${packageGoal}`;if(count)goal.classList.add(delta>=0?'ahead':'behind');}else goal.textContent='Set a route goal to begin';$('#driveStartBtn').hidden=active;$('#driveToolsBtn').disabled=!active;stopButton.disabled=stopDisabled;stopButton.style.setProperty('--instrument-angle',`${-120+Math.min(75,Math.max(0,actual))/75*240}deg`);stopButton.style.setProperty('--pace-progress',`${paceProgress}deg`);stopButton.style.setProperty('--pace-arc',`${paceProgress/3.6*.75} 100`);stopButton.setAttribute('aria-label',!active?'Stop complete. Start a route first.':paused?'Stop complete unavailable while route is paused.':`Stop complete. Next is Amazon stop ${nextStop}. Current pace ${actual?actual.toFixed(1):'not yet available'} stops per hour.`);$('#driveMultiStopBtn').disabled=stopDisabled;$('#driveToteBtn').disabled=stopDisabled;$('#drivePauseBtn').disabled=!active;$('#driveFinishBtn').disabled=!active;$('#drivePauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause';$('#driveStopHint').textContent=!active?'Start your route first':paused?'Route paused':route?.autoServiceSession?`${armedMultiLocationCount()} locations armed · tap for manual save`:`Tap once · Amazon stop ${nextStop}`;renderToteControls(true);const delta=active&&count?actual-Math.max(1,route.paceGoal):0,palette=mapPalette(),paceState=!active||count<2?'neutral':actual>=route.paceGoal*1.03?'fast':actual>=route.paceGoal*.93?'steady':'slow',edgeColor=paceState==='fast'?palette.fast:paceState==='steady'?palette.steady:paceState==='slow'?palette.slow:palette.accent2;$('#driveView').dataset.paceState=paceState;$('#driveView').dataset.routeState=!active?'idle':paused?'paused':'active';if($('#drivePaceState'))$('#drivePaceState').textContent=!active?'READY':paused?'PAUSED':count<2?'LEARNING':paceState==='fast'?'ABOVE GOAL':paceState==='steady'?'ON PACE':'BELOW GOAL';$('#driveView').style.setProperty('--drive-edge-color',edgeColor);if($('#driveProRemaining'))$('#driveProRemaining').textContent=!active?'READY':remaining?`${remaining} LEFT`:'GOAL MET';if($('#driveProDelta'))$('#driveProDelta').textContent=!active?'SET GOAL':count?`${delta>=0?'+':''}${delta.toFixed(1)}/HR`:`GOAL ${route.paceGoal}/HR`;if($('#driveProFinish'))$('#driveProFinish').textContent=active?(eta?.label||'LEARNING'):'NO ETA';renderGhostRun();renderAutoMultiArm();renderDriveFacts();renderDriveExtraReadings(packages,eta,delivered);renderStopClock();
+    const stopButton=$('#driveStopBtn'),stopDisabled=!active||paused,nextStop=active?route.amazon.nextStopNumber:1;$('#driveStartBtn').hidden=active;$('#driveToolsBtn').disabled=!active;stopButton.disabled=stopDisabled;stopButton.setAttribute('aria-label',!active?'Stop complete. Start a route first.':paused?'Stop complete unavailable while route is paused.':`Stop complete. Next is Amazon stop ${nextStop}. Current pace ${actual?actual.toFixed(1):'not yet available'} stops per hour.`);$('#driveMultiStopBtn').disabled=stopDisabled;$('#driveToteBtn').disabled=stopDisabled;$('#drivePauseBtn').disabled=!active;$('#driveFinishBtn').disabled=!active;$('#drivePauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause';$('#driveStopHint').textContent=!active?'Start your route first':paused?'Route paused':route?.autoServiceSession?`${armedMultiLocationCount()} locations armed · tap for manual save`:`Tap once · Amazon stop ${nextStop}`;renderToteControls(true);$('#driveView').dataset.routeState=!active?'idle':paused?'paused':'active';paintPaceInstrument(elapsed,packages);if($('#driveProRemaining'))$('#driveProRemaining').textContent=!active?'READY':remaining?`${remaining} LEFT`:'GOAL MET';if($('#driveProFinish'))$('#driveProFinish').textContent=active?(eta?.label||'LEARNING'):'NO ETA';renderGhostRun();renderAutoMultiArm();renderDriveFacts();renderDriveExtraReadings(packages,eta,delivered);renderStopClock();
   }
 
   function openDeleteConfirmation(id){const saved=routes().find(r=>String(r.id)===String(id));if(!saved)return;pendingDeleteId=String(id);$('#deleteRouteSummary').textContent=`${dateLabel(saved.startedAt)} · ${saved.stops.length} stop${saved.stops.length===1?'':'s'}`;$('#deleteModal').classList.add('open');$('#deleteModal').setAttribute('aria-hidden','false');setTimeout(()=>$('#cancelDelete').focus(),0);}
@@ -2834,19 +2891,39 @@
     if(selection)selection.innerHTML=selectedItems.length?`${selectedSummary?summaryApi.detailHtml(selectedSummary,{dateLabel:dateLabel(selectedItems[0].route.startedAt),units:distanceUnits}):''}<div class="history-calendar-selection-head"><b>Saved routes</b><span>${selectedItems.length} route${selectedItems.length===1?'':'s'}</span></div>${selectedItems.map(recentHistoryCard).join('')}`:'<p>No saved routes this month. Use the arrows to explore another month.</p>';
   }
   function moveHistoryCalendar(monthDelta){const [year,month]=String(historyCalendarMonthKey||routeMonthKey(Date.now())).split('-').map(Number),next=new Date(year,month-1+monthDelta,1);historyCalendarMonthKey=routeMonthKey(next);historyCalendarSelectedKey=null;renderHistory();}
-  function renderHistory(){
+  // The metrics describe finalized records, not live mutable routes. The
+  // source objects come from the existing read-only, ledger-aware snapshot.
+  const historyDisplayMetrics=new WeakMap();
+  $('.history-delay-patterns')?.addEventListener('toggle',e=>{if(e.currentTarget.open&&$('#historyView').classList.contains('active')&&window.RouteHeatDelays)renderLongStopReasonReport(intelligenceHistory(),'#historyDelayReasons');});
+  $('#historyArchive')?.addEventListener('toggle',e=>{if(e.currentTarget.open)renderHistory();else $('#historyList').replaceChildren();});
+  function historyDisplayMetric(saved){
+    if(!saved?.endedAt)return historyMetricSnapshot(saved);
+    let item=historyDisplayMetrics.get(saved);
+    if(!item){item=historyMetricSnapshot(saved);historyDisplayMetrics.set(saved,item);}
+    return item;
+  }
+  let historyPanelEpoch=0,historyPanelFrame=0;
+  function cancelHistoryPanels(){historyPanelEpoch++;cancelAnimationFrame(historyPanelFrame);historyPanelFrame=0;}
+  function renderHistory(fromTab=false){
     // History navigation always renders after making this view active.
     if(!$('#historyView').classList.contains('active'))return;
-    const all=routes(),snapshots=all.map(historyMetricSnapshot),control=$('#historySort');if(control){if(!HISTORY_SORT_OPTIONS.has(historySortMode))historySortMode='newest';control.value=historySortMode;}populateHistoryDeliveryAreaFilter();const areaFilter=$('#historyDeliveryAreaFilter')?.value||'all',filtered=areaFilter==='all'?snapshots:snapshots.filter(item=>{const breakdown=deliveryAreaBreakdown(item.route);return areaFilter==='assigned'?breakdown.assignedStops>0:areaFilter==='unassigned'?breakdown.unassignedStops>0:breakdown.areas.some(area=>area.id===areaFilter);}),visible=sortHistorySnapshots(filtered,historySortMode),totalStops=snapshots.reduce((n,item)=>n+item.stops,0),totalLocations=snapshots.reduce((n,item)=>n+item.locations,0),totalMs=snapshots.reduce((n,item)=>n+item.active,0),avg=totalStops&&totalMs?pace(totalMs/totalStops):0,knownPackageRoutes=snapshots.filter(item=>item.packages.total!=null),totalPackages=knownPackageRoutes.reduce((n,item)=>n+item.packages.total,0),resultCount=$('#historyResultCount');
+    const all=intelligenceHistory(),snapshots=all.map(historyDisplayMetric),control=$('#historySort');if(control){if(!HISTORY_SORT_OPTIONS.has(historySortMode))historySortMode='newest';control.value=historySortMode;}populateHistoryDeliveryAreaFilter();const areaFilter=$('#historyDeliveryAreaFilter')?.value||'all',filtered=areaFilter==='all'?snapshots:snapshots.filter(item=>{const breakdown=deliveryAreaBreakdown(item.route);return areaFilter==='assigned'?breakdown.assignedStops>0:areaFilter==='unassigned'?breakdown.unassignedStops>0:breakdown.areas.some(area=>area.id===areaFilter);}),visible=sortHistorySnapshots(filtered,historySortMode),totalStops=snapshots.reduce((n,item)=>n+item.stops,0),totalLocations=snapshots.reduce((n,item)=>n+item.locations,0),totalMs=snapshots.reduce((n,item)=>n+item.active,0),avg=totalStops&&totalMs?pace(totalMs/totalStops):0,knownPackageRoutes=snapshots.filter(item=>item.packages.total!=null),totalPackages=knownPackageRoutes.reduce((n,item)=>n+item.packages.total,0),resultCount=$('#historyResultCount');
     $('#historySummary').innerHTML=`<div class="summary-tile"><span>ROUTES</span><strong>${all.length}</strong></div><div class="summary-tile"><span>STOPS / LOC.</span><strong>${totalStops} / ${totalLocations}</strong></div><div class="summary-tile"><span>PLANNED PACKAGES</span><strong>${knownPackageRoutes.length?totalPackages.toLocaleString():'—'}</strong><small>Entered for ${knownPackageRoutes.length} of ${all.length} routes</small></div><div class="summary-tile"><span>AVG /HR</span><strong>${avg?avg.toFixed(1):'—'}</strong></div>`;
     if(resultCount)resultCount.textContent=`${visible.length} route${visible.length===1?'':'s'} · ${HISTORY_SORT_LABELS[historySortMode]||HISTORY_SORT_LABELS.newest}${areaFilter!=='all'?' · Area filtered':''}`;
     const areaHistory=$('#deliveryAreaHistorySummary'),definitions=deliveryAreaDefinitions();if(areaHistory)areaHistory.textContent=definitions.length?`${definitions.length} Area${definitions.length===1?'':'s'} · boundaries reanalyze all ${all.length} route${all.length===1?'':'s'}`:'Create your first Delivery Area to organize route history by your own boundaries.';
-    if(window.RouteHeatDelays)renderLongStopReasonReport(all,'#historyDelayReasons');renderAwardsPreview(all);
-    renderToteAnalytics(all);
-    renderWeeklyRecap(snapshots,all);
-    renderRescueStats(all);
-    renderStoryPreviews(all);
+    cancelHistoryPanels();
+    if(window.RouteHeatDelays&&$('.history-delay-patterns')?.open)renderLongStopReasonReport(all,'#historyDelayReasons');
+    const panels=[()=>renderWeeklyRecap(snapshots,all),()=>renderRescueStats(all),()=>renderStoryPreviews(all),()=>renderAwardsPreview(all),()=>renderToteAnalytics(all)];
+    if(fromTab===true){
+      const epoch=historyPanelEpoch;
+      function next(){
+        if(epoch!==historyPanelEpoch||!$('#historyView').classList.contains('active'))return;
+        panels.shift()?.();historyPanelFrame=panels.length?requestAnimationFrame(next):0;
+      }
+      historyPanelFrame=requestAnimationFrame(next);
+    }else panels.forEach(paint=>paint());
     renderHistoryTimeline(snapshots);
+    if(!$('#historyArchive')?.open){$('#historyList').replaceChildren();return;}
     const list=$('#historyList'); if(!all.length){list.innerHTML='<div class="recent-card empty-state"><div class="empty-icon">▥</div><p>Finished routes will be saved here on this device.</p></div>';return;}if(!visible.length){list.innerHTML='<div class="recent-card empty-state"><div class="empty-icon">⌖</div><p>No saved routes match this Delivery Area filter.</p></div>';return;}
     list.innerHTML=visible.map(item=>{const r=item.route,breaks=(r.pauses||[]).length,corrections=(r.corrections||[]).length,packageDetail=item.packages.total==null?'Not entered':`${packageRateLabel(item.packages.perStop,item.packages)} planned/stop`,routeDate=dateLabel(r.startedAt),routeId=escapeHtml(r.id),safeDate=escapeHtml(routeDate),atmosphereChip=window.RouteHeatAtmosphere?.historyChip(r.atmosphere,distanceUnits)||'';return `<article class="history-card${item.rescues?' rescue-history-card':''}"><div class="history-card-top"><div><h3>${safeDate}${item.rescues?` <span class="rescue-badge">${item.rescues} rescue${item.rescues===1?'':'s'}</span>`:''}</h3><p>${timeLabel(r.startedAt)} – ${timeLabel(r.endedAt||Date.now())}${breaks?` · ${breaks} break${breaks===1?'':'s'}`:''}${corrections?` · ${corrections} correction${corrections===1?'':'s'}`:''} · ${item.load.label} load ${item.load.score}</p>${deliveryAreaBadgeHtml(r)}${familyBadgeHtml(r)}${atmosphereChip}</div><div class="history-actions"><button class="text-btn report-route" type="button" data-id="${routeId}" aria-label="Open route report for ${safeDate}">Report</button><button class="text-btn view-route" type="button" data-id="${routeId}" aria-label="Open map and replay for ${safeDate}">Map & replay</button><button class="text-btn export-one" type="button" data-id="${routeId}" aria-label="Export ${safeDate} route as CSV">CSV</button><button class="text-btn delete-one" type="button" data-id="${routeId}" aria-label="Delete route from ${safeDate}">Delete</button></div></div><div class="history-metrics"><div><span>STOPS / LOC.</span><b>${item.stops} / ${item.locations}</b></div><div><span>PACKAGE PLAN</span><b>${packageTotalLabel(item.packages)}</b><small>${packageDetail}</small></div><div><span>PACE</span><b>${item.pace?item.pace.toFixed(1):'—'} /hr</b></div><div><span>AVG / MED INTERVAL</span><b>${item.intervals.count?`${formatInterval(item.intervals.averageMs)} / ${formatInterval(item.intervals.medianMs)}`:'—'}</b></div><div><span>ACTIVE TIME</span><b>${formatDuration(item.active).slice(0,5)}</b></div><div><span>RECORDED</span><b>${item.distance==null?'—':formatDistance(item.distance)}</b></div></div></article>`}).join('');
   }
@@ -3157,7 +3234,7 @@
     const selected=clustered.length>=3?clustered:points;return selected.map(point=>[point.lat,point.lng]);
   }
   function setHeatMapStatus(message='',state=''){const element=$('#heatMapStatus');if(!element)return;element.hidden=!message;element.textContent=message;element.dataset.state=message?state||'notice':'';}
-  function settleHeatMapSize(){const refresh=()=>{zoneMap?.invalidateSize({pan:false});try{zoneDensityLayer?._reset?.();}catch{}};clearTimeout(settleHeatMapSize.timer);requestAnimationFrame(()=>{refresh();requestAnimationFrame(refresh);});settleHeatMapSize.timer=setTimeout(refresh,220);}
+  function settleHeatMapSize(){const refresh=()=>{if(!$('#heatView').classList.contains('active')&&!$('#heatMapCard').classList.contains('map-fullscreen'))return;zoneMap?.invalidateSize({pan:false});try{zoneDensityLayer?._reset?.();}catch{}};clearTimeout(settleHeatMapSize.timer);requestAnimationFrame(()=>{refresh();requestAnimationFrame(refresh);});settleHeatMapSize.timer=setTimeout(refresh,220);}
   function isIPhoneMapDevice(){const agent=String(navigator.userAgent||''),touchMac=navigator.platform==='MacIntel'&&Number(navigator.maxTouchPoints)>1;return/iPad|iPhone|iPod/i.test(agent)||touchMac;}
   function sampleHeatItems(items,limit){if(!Array.isArray(items)||!items.length)return[];if(!Number.isFinite(limit))return items;const count=Math.max(0,Math.floor(limit));if(!count)return[];if(items.length<=count)return items;if(count===1)return[items[0]];const step=(items.length-1)/(count-1);return Array.from({length:count},(_,index)=>items[Math.min(items.length-1,Math.round(index*step))]);}
   function heatDetailProfile(dataset){const trackPoints=dataset.routes.reduce((sum,saved)=>sum+(Array.isArray(saved.track)?saved.track.length:0),0),automaticLite=isIPhoneMapDevice()||dataset.points.length>2200||trackPoints>18000,mode=heatSessionForcedLite?'lite':heatDetailPreference==='auto'?(automaticLite?'lite':'full'):heatDetailPreference;return{mode,automatic:heatDetailPreference==='auto',automaticLite,sessionForced:heatSessionForcedLite,trackPoints,stopLimit:mode==='lite'?700:Infinity,weakLimit:mode==='lite'?250:Infinity,repeatLimit:mode==='lite'?450:Infinity,densityLimit:mode==='lite'?240:420,paceRunLimit:mode==='lite'?1000:Infinity,trackPointBudget:mode==='lite'?6500:Infinity};}
@@ -3264,7 +3341,7 @@
   }
   function renderHeatMap(){
     zoneMap?.closePopup?.();
-    const mode=HEAT_MODES.has(heatMode)?heatMode:'density',index=buildHeatIndex(routes());heatMode=mode;removeDensityHeatLayer();populateHeatDeliveryAreaFilter();syncHeatFamilyOptions(index);syncHeatFilterControls();renderDeliveryAreaMapLegend();
+    const mode=HEAT_MODES.has(heatMode)?heatMode:'density',index=buildHeatIndex(intelligenceHistory());heatMode=mode;removeDensityHeatLayer();populateHeatDeliveryAreaFilter();syncHeatFamilyOptions(index);syncHeatFilterControls();renderDeliveryAreaMapLegend();
     const dataset=buildHeatDataset(index,heatFilters),filtered=dataset.routes,zones=dataset.zones,points=dataset.points,profile=heatDetailProfile(dataset),mapped=points.reduce((sum,stop)=>sum+stopLocations(stop),0),maxCount=zones.reduce((maximum,zone)=>Math.max(maximum,zone.locations),1),visitClusters=dataset.visitClusters,lifetimePace=dataset.pace,toteClusters=buildToteChangeClusters(filtered);
     updateMostDeliveredHeatMap(dataset);
     const packageTotals=window.RouteHeatPackageInsights.summarize(filtered,{includeHours:false}),packageSurface=mode==='packages'?window.RouteHeatPackageInsights.mapSurface(filtered,{maxBins:profile.mode==='lite'?320:800}):null;
@@ -3301,9 +3378,9 @@
     $('#heatMapStoryTitle').textContent=storyTitle;$('#heatMapStoryText').textContent=storyText;
     const focusPoints=packageSurface?packageSurface.bins:metricMap?metricMap.bins:mode==='stoptime'&&stopTimeSurface?.sourceCount?stopTimeSurface.bins:mode==='connection'&&connectionSurface?.sourceCount?connectionSurface.bins:points,stopBounds=heatViewportPoints(focusPoints),trackFitPoints=['streets','pace','recency','visits','totes','maxspeed'].includes(mode)?heatTrackBounds(filtered):packageSurface||stopBounds.length?[]:filtered.flatMap(saved=>sampleHeatItems(trackCoords(saved),400)),fitBounds=trackFitPoints.length?[...stopBounds,...trackFitPoints]:stopBounds,hasCoverage=fitBounds.length>0||deliveryAreaDefinitions().length>0;$('#fitHeatMap').disabled=!hasCoverage;$('#latestHeatMap').disabled=!heatLatestPoint;const areaButton=$('#toggleHeatAreas');if(areaButton)areaButton.disabled=!deliveryAreaDefinitions().length;heatLastFitPoints=fitBounds;
     if(!window.L){packageSurface?renderPackageMapFallback(packageSurface):metricMap?renderAtlasMetricFallback(metricMap):mode==='stoptime'?renderStaticStopTimeFallback(stopTimeSurface):renderStaticHeatFallback(mode==='connection'?connectionSurface?.points||[]:points);return;}setHeatMapStatus('Loading delivery atlas…','loading');
-    setTimeout(()=>{if(renderToken!==renderHeatMap.token)return;try{
+    setTimeout(()=>{if(renderToken!==renderHeatMap.token||(!$('#heatView').classList.contains('active')&&!$('#heatMapCard').classList.contains('map-fullscreen')))return;try{
       ensureHeatMap();applyMapTheme();const drawingWarnings=new Set(),safeDraw=(label,draw)=>{try{return draw();}catch(error){zoneMapRenderIssues++;if(!drawingWarnings.has(label)){drawingWarnings.add(label);console.warn(`[RouteHeat] All-time ${label} skipped safely`,error);}return null;}},boundaryBounds=heatAreasVisible?safeDraw('Area boundaries',()=>drawDeliveryAreaBoundaries(zoneMap,deliveryAreaHeatLayer,{interactive:true,fillOpacity:.055}))||[]:[];
-      const trackedRoutes=filtered.filter(saved=>trackCoords(saved).length>1),trackDrawRoutes=trackedRoutes,perRouteTrackBudget=Number.isFinite(profile.trackPointBudget)?Math.max(2,Math.floor(profile.trackPointBudget/Math.max(1,trackDrawRoutes.length))):Infinity;
+      const trackedRoutes=['streets','pace','recency','visits','totes','maxspeed'].includes(mode)?filtered.filter(saved=>trackCoords(saved).length>1):[],trackDrawRoutes=trackedRoutes,perRouteTrackBudget=Number.isFinite(profile.trackPointBudget)?Math.max(2,Math.floor(profile.trackPointBudget/Math.max(1,trackDrawRoutes.length))):Infinity;
       if(showHotspotUnderlay){let surface;try{surface=renderDensityHeatLayer(points,profile,{underlay:mode!=='density'});}catch(error){console.error('[RouteHeat] Seamless hotspot renderer unavailable',error);if(mode==='density'){heatMode='streets';localStorage.setItem('routeheat.heatMode',heatMode);setHeatMapStatus('Hotspots could not start, so Road coverage is shown instead. Your saved routes are unchanged.','engine');setTimeout(renderHeatMap,80);return;}heatOverlayVisible=false;localStorage.setItem(HEAT_OVERLAY_STORE,'false');syncHeatFilterControls();setHeatMapStatus('Hotspot underlay was turned off safely; the selected map view is still shown.','engine');}if(mode==='density'&&surface)$('#heatMapOverlaySummary').textContent=`${surface.sourceCount.toLocaleString()} trusted stops · one seamless heat surface`;}
       if(packageSurface){
         safeDraw('package counts',()=>drawPackageMap(packageSurface,zoneDataLayer));
@@ -3745,7 +3822,7 @@
     setTimeout(()=>{if(!updateReloadPending)return;updateReloadPending=false;if(button){button.disabled=false;button.textContent='Update';}toast('After your route, close all RouteHeat windows and reopen to finish updating.');},5000);
   }
   async function registerRouteHeatServiceWorker(){
-    try{const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});serviceWorkerRegistration=registration;const watch=worker=>{if(!worker)return;const inspect=()=>{if(worker.state==='installed'&&navigator.serviceWorker.controller)showUpdateReady(worker);};worker.addEventListener('statechange',inspect);inspect();};if(registration.waiting)showUpdateReady(registration.waiting);watch(registration.installing);registration.addEventListener('updatefound',()=>watch(registration.installing));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updateReloadPending&&updateSafeBetweenRoutes())window.location.reload();});}catch{}
+    try{const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});serviceWorkerRegistration=registration;const watch=worker=>{if(!worker)return;const inspect=()=>{if(worker.state==='installed'&&navigator.serviceWorker.controller)showUpdateReady(worker);};worker.addEventListener('statechange',inspect);inspect();};if(registration.waiting)showUpdateReady(registration.waiting);watch(registration.installing);registration.addEventListener('updatefound',()=>watch(registration.installing));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updateReloadPending&&updateSafeBetweenRoutes()){window.RouteHeatLaunch?.markUpdate();window.location.reload();}});}catch{}
   }
 
   const historySortControl=$('#historySort');if(historySortControl)historySortControl.addEventListener('change',event=>{const value=event.target.value;if(!HISTORY_SORT_OPTIONS.has(value))return;historySortMode=value;localStorage.setItem(HISTORY_SORT_STORE,value);renderHistory();});
@@ -3774,7 +3851,68 @@
   $('#cancelRescue').addEventListener('click',closeRescueModal);$('#confirmRescue').addEventListener('click',()=>beginRescue(false));$('#rescueModal').addEventListener('click',event=>{if(event.target.id==='rescueModal')closeRescueModal();});
   $('#cancelMerge').addEventListener('click',closeMergeModal);$('#confirmMerge').addEventListener('click',mergeSavedRoutes);$('#mergeModal').addEventListener('click',event=>{if(event.target.id==='mergeModal')closeMergeModal();});
   $('#multiMinus').addEventListener('click',()=>{pendingMultiLocations--;updateMultiStopPicker();});$('#multiPlus').addEventListener('click',()=>{pendingMultiLocations++;updateMultiStopPicker();});$('#cancelMultiStop').addEventListener('click',()=>closeMultiStop());$('#confirmMultiStop').addEventListener('click',saveMultiStop);$('#multiStopModal').addEventListener('click',e=>{if(e.target.id==='multiStopModal')closeMultiStop();});
-  $('.bottom-nav').addEventListener('click',e=>{const b=e.target.closest('.nav-item');if(!b)return;document.querySelectorAll('.nav-item').forEach(item=>{item.classList.toggle('active',item===b);if(item===b)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current')});document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));$(`#${b.dataset.view}`).classList.add('active');document.body.dataset.activeView=b.dataset.view;document.body.classList.toggle('drive-view-active',b.dataset.view==='driveView');window.RouteHeatDriveViewport?.sync(driveAppearance,{routeId:route?.id,paused:!!route?.pausedAt});requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:'auto'}));if(b.dataset.view==='liveView'&&map)setTimeout(()=>{map.invalidateSize();if(liveMapDirty)drawRoute();if(lastKnownPosition){const ll=[lastKnownPosition.lat,lastKnownPosition.lng];if(userMarker)userMarker.setLatLng(ll);if(followMap)map.panTo(ll,{animate:false});}},50);renderLive();if(b.dataset.view==='historyView')renderHistory();if(b.dataset.view==='heatView')renderHeatMap();});
+  let navGeneration=0,navFrame=0,navBusyView=null,atlasReleaseTimer=0;
+  function releaseHiddenAtlasSurface(){
+    clearTimeout(atlasReleaseTimer);
+    if(!zoneDensityLayer)return;
+    // Keep the map position, route records, and data model. A detached
+    // foreground-size canvas is unnecessary on Drive; rapid switches retain it.
+    atlasReleaseTimer=setTimeout(()=>{
+      if(!$('#heatView').classList.contains('active')&&!$('#heatMapCard').classList.contains('map-fullscreen'))removeDensityHeatLayer();
+    },1200);
+  }
+  function afterTabPaint(callback){
+    cancelAnimationFrame(navFrame);
+    // The gap between the two frames lets the selected tab style and view
+    // shell paint before synchronous history summaries or map preparation.
+    navFrame=requestAnimationFrame(()=>{navFrame=requestAnimationFrame(()=>{navFrame=0;callback();});});
+  }
+  function refreshSelectedLiveMap(){
+    if(!liveMapVisible())return;
+    if(!map){initMap();if(route)liveMapDirty=true;}
+    if(!map)return;
+    map.invalidateSize({pan:false});
+    if(liveMapDirty)drawRoute();
+    if(lastKnownPosition){
+      const ll=[lastKnownPosition.lat,lastKnownPosition.lng],palette=mapPalette();
+      if(!userMarker)userMarker=L.circleMarker(ll,{radius:8,color:palette.stopEdge,weight:3,fillColor:palette.stop,fillOpacity:1}).addTo(map);
+      else userMarker.setLatLng(ll);
+      if(followMap)map.panTo(ll,{animate:false});
+    }
+  }
+  function scheduleInitialLiveMap(){
+    // Don't capture or replay GPS here. The map consumes the latest trusted fix.
+    if(!navBusyView&&!navFrame&&liveMapVisible())afterTabPaint(refreshSelectedLiveMap);
+  }
+  $('.bottom-nav').addEventListener('click',e=>{
+    const b=e.target.closest('.nav-item');if(!b)return;
+    const id=b.dataset.view,view=document.getElementById(id);
+    if(!view)return;
+    if(view.classList.contains('active')){window.scrollTo({top:0,left:0,behavior:'instant'});return;}
+    const generation=++navGeneration;
+    if(navBusyView)navBusyView.removeAttribute('aria-busy');
+    if(id!=='historyView')cancelHistoryPanels();
+    clearTimeout(atlasReleaseTimer);
+    if(id!=='heatView'){renderHeatMap.token=(renderHeatMap.token||0)+1;clearTimeout(scheduleHeatMapRender.timer);clearTimeout(settleHeatMapSize.timer);releaseHiddenAtlasSurface();}
+    document.querySelectorAll('.nav-item').forEach(item=>{
+      item.classList.toggle('active',item===b);
+      if(item===b)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
+    });
+    document.querySelector('.view.active')?.classList.remove('active');view.classList.add('active');
+    document.body.dataset.activeView=id;document.body.classList.toggle('drive-view-active',id==='driveView');
+    navBusyView=view;view.setAttribute('aria-busy','true');
+    window.RouteHeatDriveViewport?.sync(driveAppearance,{routeId:route?.id,paused:!!route?.pausedAt});
+    window.scrollTo({top:0,left:0,behavior:'instant'});
+    afterTabPaint(()=>{
+      if(generation!==navGeneration||!view.classList.contains('active'))return;
+      try{
+        if(id==='liveView')refreshSelectedLiveMap();
+        if(id==='liveView'||id==='driveView')renderLive();
+        else if(id==='historyView')renderHistory(true);
+        else if(id==='heatView')renderHeatMap();
+      }finally{if(generation===navGeneration){view.removeAttribute('aria-busy');navBusyView=null;}}
+    });
+  });
   $('#heatRange').addEventListener('click',e=>{const b=e.target.closest('button[data-range]');if(!b)return;heatRange=b.dataset.range;heatFilters={...heatFilters,time:heatRange,dateFrom:'',dateTo:''};heatDatasetCache=null;heatShouldFit=true;syncHeatFilterControls();renderHeatMap();});
   $('#heatMode').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b||!HEAT_MODES.has(b.dataset.mode))return;renderHeatMap.token=(renderHeatMap.token||0)+1;removeDensityHeatLayer();heatMode=b.dataset.mode;localStorage.setItem('routeheat.heatMode',heatMode);syncHeatFilterControls();renderHeatMap();});
   $('#heatFilterApply')?.addEventListener('click',applyHeatFilters);$('#heatFilterReset')?.addEventListener('click',resetHeatFilters);
@@ -3917,8 +4055,8 @@
   durableStorageInit=initDurableStorage();window.RouteHeatStorageReady=durableStorageInit;window.RouteHeatHistory=Object.freeze({isMutating:()=>historyMutationInProgress,ready:()=>durableStorageInit,read:()=>cloneRouteData(routes()),replace:replaceCloudRouteHistory});
   function dismissLaunch(){const splash=$('#launchScreen');if(!splash)return;splash.classList.add('hide');setTimeout(()=>splash.remove(),220);}
   function renderAreaSettingsCount(){const n=deliveryAreaDefinitions().length;$('#deliveryAreaSettingsSummary').textContent=n?`${n} saved Area${n===1?'':'s'} · protected on this device`:'No Delivery Areas yet';}
-  async function bootstrap(){await durableStorageInit;pitStopsController?.refresh();driveAppearance=readDriveAppearance();autoMode=AUTO_MODES.has(localStorage.getItem(AUTO_MODE_STORE))?localStorage.getItem(AUTO_MODE_STORE):autoMode;autoEnabled=autoMode!=='off';driveMode=['standard','pro'].includes(localStorage.getItem(DRIVE_MODE_STORE))?localStorage.getItem(DRIVE_MODE_STORE):driveMode;deliveryFeedbackEnabled=localStorage.getItem(DELIVERY_FEEDBACK_STORE)!=='false';atmosphereEnabled=localStorage.getItem(ATMOSPHERE_ENABLED_STORE)!=='false';document.body.dataset.activeView=document.querySelector('.view.active')?.id||'liveView';document.body.classList.toggle('drive-view-active',document.body.dataset.activeView==='driveView');applyTheme();applyDriveMode();applyDriveAppearance();renderAutoTrainingStatus();renderRouteContextTags();renderAreaSettingsCount();initMap();renderLive();renderHistory();renderHealth();initBatteryHealth();getPosition(false);await offerRouteRecovery();setInterval(renderHealth,5000);setInterval(()=>resumeAutomaticAtmosphereQueue(),300000);dismissLaunch();setTimeout(showWhatsNewIfSafe,1350);setTimeout(()=>resumeAutomaticAtmosphereQueue(),1800);}
-  bootstrap().catch(()=>{setDurableStorageStatus({state:'degraded',backend:'localStorage',message:'Started with local device storage'});document.body.dataset.activeView=document.querySelector('.view.active')?.id||'liveView';applyTheme();applyDriveMode();applyDriveAppearance();renderAreaSettingsCount();initMap();renderLive();renderHistory();void offerRouteRecovery().finally(dismissLaunch);});
+  async function bootstrap(){await durableStorageInit;pitStopsController?.refresh();driveAppearance=readDriveAppearance();autoMode=AUTO_MODES.has(localStorage.getItem(AUTO_MODE_STORE))?localStorage.getItem(AUTO_MODE_STORE):autoMode;autoEnabled=autoMode!=='off';driveMode=['standard','pro'].includes(localStorage.getItem(DRIVE_MODE_STORE))?localStorage.getItem(DRIVE_MODE_STORE):driveMode;deliveryFeedbackEnabled=localStorage.getItem(DELIVERY_FEEDBACK_STORE)!=='false';atmosphereEnabled=localStorage.getItem(ATMOSPHERE_ENABLED_STORE)!=='false';document.body.dataset.activeView=document.querySelector('.view.active')?.id||'liveView';document.body.classList.toggle('drive-view-active',document.body.dataset.activeView==='driveView');applyTheme();applyDriveMode();applyDriveAppearance();renderAutoTrainingStatus();renderRouteContextTags();renderAreaSettingsCount();renderLive();renderHealth();initBatteryHealth();getPosition(false);await offerRouteRecovery();setInterval(renderHealth,5000);setInterval(()=>resumeAutomaticAtmosphereQueue(),300000);dismissLaunch();scheduleInitialLiveMap();setTimeout(()=>resumeAutomaticAtmosphereQueue(),1800);}
+  bootstrap().catch(()=>{setDurableStorageStatus({state:'degraded',backend:'localStorage',message:'Started with local device storage'});document.body.dataset.activeView=document.querySelector('.view.active')?.id||'liveView';applyTheme();applyDriveMode();applyDriveAppearance();renderAreaSettingsCount();renderLive();void offerRouteRecovery().finally(()=>{dismissLaunch();scheduleInitialLiveMap();});});
   // The local app is initialized above. Offline preparation should not wait
   // for optional cloud scripts, map tiles or the window's load event.
   if('serviceWorker' in navigator)void registerRouteHeatServiceWorker();

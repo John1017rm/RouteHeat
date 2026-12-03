@@ -1,0 +1,8 @@
+/* A tactile contact state, without moving the bottom navigation's hit box.
+   Selecting the tab is still a native click; slide-off can't navigate. */
+#routeHeatNavigation .nav-item:active {background:color-mix(in srgb,var(--accent) 16%,var(--panel));}
+#routeHeatNavigation .nav-item:active .nav-icon {translate:0 1px;scale:.94;}
+#routeHeatNavigation .nav-item:focus-visible {outline:2px solid var(--accent);outline-offset:-3px;}
+@media (prefers-reduced-motion:reduce) {
+  #routeHeatNavigation .nav-item:active .nav-icon {translate:none;scale:none;}
+}

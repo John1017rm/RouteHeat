@@ -1,4 +1,29 @@
-# RouteHeat 11.1.0 • Web release checks
+# RouteHeat 11.1.1 • Web release checks
+
+**Parked phone trial: GO. Physical iOS restart cause: not established.** Baseline: existing GitHub main `c97704d4807a7bbcd8d07fe0aacc8e10534b70cf` and deployed `routeheat-v1110-r1`. No external publication, production account writes, telemetry or Android changes.
+
+### Navigation: where the time went
+
+Cold first selections in a 428 × 926 touch Chromium viewport on Windows, three selections per tab per dataset, local server, external network blocked. Populated case: five saved routes and 10,000 GPS fixes. Median times in milliseconds; the frame callback is a **paint-opportunity proxy**, not physical screen latency or time until every secondary tile finishes.
+
+| Populated first tap | Handler v11.1.0 → v11.1.1 | Next frame v11.1.0 → v11.1.1 |
+| --- | --- | --- |
+| History | 61.6 → 0.8 | 132.8 → 48.0 |
+| Atlas | 56.6 → 0.7 | 93.5 → 33.1 |
+| Drive | 34.3 → 0.9 | 35.9 → 37.8 |
+
+Drive’s next frame did not improve in this sample. Median startup-ready across these populated runs was 457 → 444 ms; neither measurement proves an improvement on hardware. Original traces identified synchronous award/history/Atlas work even with GitHub completely out of the path. Rapid selections leave the last tab active; previously hidden Atlas canvas pixels are released and reconstructed with the same position, filter and zoom. The page does not open release notes automatically after startup.
+
+### Reliability and instrument checks
+
+- **Real-time gauge:** 22 browser checks across six styles. With 12 stops over 30 minutes the old reading still showed 24.0 after a synthetic minute without a new stop. New reading: 23.2 stops/hour, matching active time. A subsequent stop increased the number and arc. Pause, resume, off-tab catch-up, above-goal pace, reduced motion and stale/empty states exercised. The instrument tick adds no route write.
+- **Chart:** on-demand model looked at at most 24 stop records to display 12 bars on a 10,000-stop fixture. Six test groups covered the data sources/unknowns, two themes, paging, offline, focus restoration, 200% text, empty shift and movement dismissal. This measures the stationary **van**, not walking or doorstep time.
+- **Storage:** independently summed UTF-8 JSON byte lengths in native IndexedDB (including emoji): both versions reported exactly 169,114 bytes. New measurement used three cursors in one read-only transaction, without fetching all checkpoint bodies as an array. Valid drafts with GPS were recovered and a checksum-tampered snapshot was rejected. These changes lower avoidable memory use; they do not prove the cause of an iPhone restart.
+- **Update/offline:** a fully cached v11.1.0 installation could reuse 48 exact, versioned assets: 20 network candidates instead of 68; a missing required new file prevents activation. Tested fresh offline-capable installation and the populated same-origin update. All 6,000 active GPS fixes, stops, rescue and named layouts survived a simulated interrupted finish. Finishing produced exactly one 204-stop route; its compacted trail, GPS gaps and stop geometry matched a genuine v11.1.0 finish of the same fixture. Offline chart and local cloud SDK loaded (remote sync still requires connectivity). Parked rollback to 11.1.0 retained the finished route, named layouts and prior deletion.
+- **If the logo returns:** this signals a new document startup rather than an ordinary in-app tab change. The Settings note reports what the browser knows; it does not infer a crash or low memory. For a physical report, note whether you had just unlocked, switched apps, applied an update, or opened Atlas, plus the version, last saved stop and exact launch message. Do not clear storage or uninstall.
+- **Carry-forward checks:** 38 asset/model/syntax checks, the 216-case curved-dial and fallback matrix, 16 accessibility/input cases, eight Steady/tote scenarios, the 203-stop interaction/false-save suite, and a genuinely fresh start + stop + tote + reload passed against the closing build. These are browser checks, not long-shift thermal or battery tests.
+
+### Archived: 11.1.0 release checks
 
 **11.1 decision: passes the local web gates for a parked phone trial.** Built against existing GitHub main `4f0fcaa4e18228f79f8667f642468988ba1f0db3`; the live Pages worker identified itself as 11.0.0. Tested in desktop Chromium with synthetic routes, touch input and mobile viewports, not on physical iOS or Android. No external deployment or user route data was involved.
 
