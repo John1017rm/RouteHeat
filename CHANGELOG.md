@@ -1,5 +1,12 @@
 # RouteHeat changelog
 
+## 11.1.0 — The Driver’s Instrument
+
+- Removed the fixed green/amber Pro frame. The pace ring carries the glow; location and package keys gain raised faces and a visible depressed state. The pace label has dedicated space away from dial markings. Reduced motion retains press contrast without the travel animation.
+- Restyled the stop clock as a compact chronometer with its actual GPS state. A parked tote confirmation is brief and nonblocking. Prepared stop instructions no longer repeat what the driver just armed.
+- Added distinct stop, location and package totals to Steady progress. The display distinguishes counts from plans and unknowns. No change to delivery accounting or stop-detection rules.
+- Drive → Layout → **My layouts** saves up to ten named configurations. The library is included in the existing portable backup workflow; importing an older backup does not reset it. No Android or backend change.
+
 ## 11.0.0 — Precision in Daylight
 
 - **Drive:** immediate visual contact feedback with activation on release, separate corner/package/center actions, and a compact last-action line. It distinguishes a count change, a confirmed device write, and an unsuccessful save. Cloud sync is independent. Prepare, Instant, recent-auto package attribution, and existing Undo rules remain available.

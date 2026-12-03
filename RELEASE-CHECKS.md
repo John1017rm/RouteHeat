@@ -1,4 +1,19 @@
-# RouteHeat 11.0.0 • Web release checks
+# RouteHeat 11.1.0 • Web release checks
+
+**11.1 decision: passes the local web gates for a parked phone trial.** Built against existing GitHub main `4f0fcaa4e18228f79f8667f642468988ba1f0db3`; the live Pages worker identified itself as 11.0.0. Tested in desktop Chromium with synthetic routes, touch input and mobile viewports, not on physical iOS or Android. No external deployment or user route data was involved.
+
+| Change | Verification |
+| --- | --- |
+| Slim Steady progress | At 428 × 926 the detailed panel measures 68.1 CSS px tall, down from 103.8 in the first detailed prototype (not the old minimal v11.0 bar). At 375 px it is 66.8 px. Stops, locations, packages and known remaining work still have separate labels. Tested rescues, handoffs and missing counts; no denominator invented. Expanded route tools did not cover text in the tested phone widths and enlarged text settings. |
+| Curved dial | 216 combinations: 320/375/428 widths, two entry modes, six dial skins, Large/XL and three text scales. All 48 normal in-dial configurations fit; the other 168 used the checked below-dial fallback. The curved-boundary test sampled the key faces and text, allowing for the key base. Minimum clearance to the painted inner rim was 13.17 CSS px; the pace unit and package heading had at least 5.86 px between them. All tested package buttons met 44 × 44 px. Only the four location keys intentionally sit outside. |
+| Feedback | Contact gives a depressed face; dragging off or cancelling did not log a stop. Prepare, Instant, More, Undo, package edits on an eligible automatic stop, and manual followed by automatic departure passed. Prepared counts appear once. Tote 1 → 2 confirmation stays within the tote control and dismisses itself. |
+| Saved layouts | Save/use/rename/replace/delete, cancellation, quota failure, reload, and a real portable-backup export/import were tested. Nine local layouts plus two incoming preserved all local layouts, added one, explained the skipped one in Preview and restored all three backed-up routes. The original backup file was unchanged. |
+| Route integrity and update | 38 earlier model/asset/cache/syntax checks passed. A populated 11.0 → 11.1 same-origin upgrade retained 203 stops, 6,000 GPS fixes, tote, rescue, history, deletion and settings. Cached offline use added a stop; an interrupted finish recovered exactly one 204-stop route. |
+| Accessibility | 132 scored contrast samples met their measured text thresholds (2 hidden and 6 complex samples not scored). Keyboard/input, reduced motion, simulated safe areas and both unit settings passed in the browser. Native VoiceOver/TalkBack and physical-phone latency remain open checks. |
+
+In an intermediate touch benchmark the late-shift case delivered all 20 touches to their controls, with p95 pressed-style paint opportunity of 17.9 ms (11.0 baseline 16.9 ms). Release to successful local mirror write was 36.0 ms vs. 17.5 ms in that small sample; it is **not** evidence of faster saving. The final build shares the package tally between the progress strip and the stats to avoid an extra stop-list scan. No physical display, thermal or storage-latency claim is made. Use the parked acceptance checklist below.
+
+## Archived: 11.0.0 verification
 
 **Decision: passes the automated web release gates; suitable for a parked device trial. Physical-phone performance, iOS suspension and native screen-reader sign-off remain open.** Nothing in this package publishes a release.
 

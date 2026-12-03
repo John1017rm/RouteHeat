@@ -1,0 +1,43 @@
+/* A small instrument-preset drawer in Studio; never alters the Drive dashboard. */
+.layout-library {
+  --library-ink:#eaf6f2;
+  --library-muted:#b9cfc9;
+  --library-face:#18312e;
+  --library-stroke:#53756b;
+  --library-accent:#a7f0ce;
+  --library-action:#063a30;
+  --library-danger:#ffafa2;
+  color:var(--library-ink);
+}
+:root[data-theme="sunlight"] .layout-library {
+  --library-ink:#163a34;
+  --library-muted:#415b53;
+  --library-face:#fffef9;
+  --library-stroke:#728d7d;
+  --library-accent:#075747;
+  --library-action:#fffef9;
+  --library-danger:#8d281a;
+}
+.layout-library [hidden]{display:none!important}
+.layout-library .layout-library-count{color:var(--library-muted);font-variant-numeric:tabular-nums}
+.layout-library .layout-library-intro,.layout-library .layout-library-status{margin:.45rem 0 .7rem;font-size:.88rem;line-height:1.42;color:var(--library-muted)}
+.layout-library .layout-library-status:empty{display:none}
+.layout-library .layout-library-status{margin-bottom:0;color:var(--library-ink)}
+.layout-library .layout-library-status.is-error{color:var(--library-danger)}
+.layout-library :is(button,select,input){
+  min-height:44px;min-width:0;border:1px solid var(--library-stroke);border-radius:.7rem;
+  color:var(--library-ink);background:var(--library-face);padding:.55rem .7rem;
+  font:inherit;font-size:.9rem;font-weight:650;letter-spacing:normal;
+}
+.layout-library :is(button,select,input):focus-visible{outline:3px solid var(--library-accent);outline-offset:2px}
+.layout-library button:active{box-shadow:inset 0 2px 3px #0003}
+.layout-library .layout-library-new,.layout-library .layout-library-apply,.layout-library .layout-library-confirm{
+  color:var(--library-action);background:var(--library-accent);border-color:var(--library-accent)
+}
+.layout-library .layout-library-confirm.is-destructive{background:var(--library-danger);border-color:var(--library-danger);color:var(--library-action)}
+.layout-library .layout-library-list{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;margin-top:.8rem}
+.layout-library .layout-library-manage{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.4rem}
+.layout-library .layout-library-edit{border-top:1px solid var(--library-stroke);padding-top:.75rem;margin-top:.75rem;display:flex;flex-wrap:wrap;align-items:end;gap:.5rem}
+.layout-library .layout-library-edit label{flex-basis:100%;display:grid;gap:.3rem;color:var(--library-ink);font-size:.875rem}
+.layout-library input,.layout-library select{font-size:1rem}
+.layout-library select{width:100%}

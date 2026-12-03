@@ -1,4 +1,4 @@
-const CACHE = 'routeheat-v1100-r1';
+const CACHE = 'routeheat-v1110-r1';
 const APP = [
   "./index.html",
   "./privacy.html",
@@ -49,7 +49,11 @@ const APP = [
   "./assets/shift-receipt-1100.css?v=11.0.0-r1",
   "./assets/routeheat-action-1100.js?v=11.0.0-r1",
   "./assets/shift-receipt-1100.js?v=11.0.0-r1",
-  "./assets/app.js?v=11.0.0-r1",
+  "./assets/drive-craft-1110.css?v=11.1.0-r1",
+  "./assets/drive-info-1110.css?v=11.1.0-r1",
+  "./assets/routeheat-layout-library-1110.css?v=11.1.0-r1",
+  "./assets/routeheat-layout-library-1110.js?v=11.1.0-r1",
+  "./assets/app.js?v=11.1.0-r1",
   "./assets/cloud.js?v=10.2.0-r2",
   "./assets/routeheat-storage.js?v=10.2.1-r1",
   "./assets/vendor/leaflet/images/layers.png",
