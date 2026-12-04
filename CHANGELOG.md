@@ -1,5 +1,11 @@
 # RouteHeat changelog
 
+## 11.1.3 — Pace Ribbon
+
+- Added a compact option above the Drive dial. The fill represents stop-plan completion, while the delivery pace label compares stops per active hour with the driver's route goal.
+- Appearance, glow and optional readings can be changed in Drive Layout and saved with a named layout. An explicit classic progress style or hidden progress display is preserved.
+- Carries forward 11.1.2's hourly check-ins, delivery-supported clock timings and Home Screen sound recovery. No new backend, Android build or GPS permission.
+
 ## 11.1.2 — Hourly check-ins, sound and delivery timing
 
 - Added a nonblocking, clock-hour check-in to Drive, with comparable local-time stop counts and a supported finish forecast. The most recent check-in is available without interaction.

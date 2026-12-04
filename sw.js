@@ -1,4 +1,4 @@
-const CACHE = 'routeheat-v1112-r1';
+const CACHE = 'routeheat-v1113-r1';
 const APP = [
   "./index.html",
   "./privacy.html",
@@ -12,7 +12,7 @@ const APP = [
   "./assets/routeheat-7.css?v=10.2.0-r2",
   "./assets/routeheat-8.css?v=10.2.0-r2",
   "./assets/routeheat-themes-9.css?v=10.2.0-r2",
-  "./assets/drive-studio.css?v=10.2.0-r2",
+  "./assets/drive-studio.css?v=11.1.3-r1",
   "./assets/package-controls.css?v=10.2.0-r2",
   "./assets/package-insights.css?v=10.2.0-r2",
   "./assets/pitstops.css?v=10.2.0-r2",
@@ -34,7 +34,7 @@ const APP = [
   "./assets/route-delays.js?v=11.1.2-r1",
   "./assets/routeheat-packages.js?v=10.2.0-r2",
   "./assets/routeheat-package-insights.js?v=10.2.0-r2",
-  "./assets/routeheat-customize.js?v=10.2.0-r2",
+  "./assets/routeheat-customize.js?v=11.1.3-r1",
   "./assets/routeheat-day-summary.js?v=10.2.0-r2",
   "./assets/routeheat-atlas-focus.js?v=10.2.0-r2",
   "./assets/routeheat-timeline.js?v=10.2.0-r2",
@@ -57,14 +57,16 @@ const APP = [
   "./assets/pace-instrument-1111.css?v=11.1.1-r1",
   "./assets/routeheat-stop-times-1111.css?v=11.1.1-r1",
   "./assets/launch-1111.css?v=11.1.1-r1",
-  "./assets/launch-1111.js?v=11.1.2-r1",
+  "./assets/launch-1111.js?v=11.1.3-r1",
   "./assets/routeheat-stop-times-1111.js?v=11.1.2-r1",
   "./assets/vendor/supabase-2.112.3/supabase.js",
   "./assets/audio-settings-1112.css?v=11.1.2-r1",
   "./assets/routeheat-audio-1112.js?v=11.1.2-r1",
   "./assets/routeheat-hourly-1112.js?v=11.1.2-r1",
+  "./assets/pace-ribbon-1113.js?v=11.1.3-r1",
   "./assets/routeheat-hourly-1112.css?v=11.1.2-r1",
-  "./assets/app.js?v=11.1.2-r1",
+  "./assets/pace-ribbon-1113.css?v=11.1.3-r1",
+  "./assets/app.js?v=11.1.3-r1",
   "./assets/cloud.js?v=10.2.0-r2",
   "./assets/routeheat-storage.js?v=11.1.1-r1",
   "./assets/vendor/leaflet/images/layers.png",
@@ -76,7 +78,7 @@ const APP = [
 const STATIC_DESTINATIONS = new Set(['style', 'script', 'image', 'font', 'manifest']);
 
 async function prepareShell() {
-  const next=await caches.open(CACHE),priorName='routeheat-v1111-r1';
+  const next=await caches.open(CACHE),priorName='routeheat-v1112-r1';
   // Only trust an exact *versioned URL* in this app's previous complete
   // shell. Never reuse HTML, manifest, unversioned icons, or newer code by name.
   if(!(await caches.has(priorName))){await next.addAll(APP);return;}

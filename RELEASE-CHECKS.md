@@ -1,4 +1,19 @@
-# RouteHeat 11.1.2 • Web release checks
+# RouteHeat 11.1.3 • Pace Ribbon checks
+
+**Local GitHub Pages candidate, not a physical-device certification.** Mobile touch Chromium on Windows, synthetic shifts only. No external deployment, production route edits, Android or backend changes.
+
+| Area | Checked |
+| --- | --- |
+| Compact design | At 428 × 926, the tested Steady strip was 44 CSS pixels tall, down from 68.1. Dark Pro and daylight were checked. Optional readings wrap instead of clipping: at 320px and 150% text with all six readings, the strip grows to keep text legible. Six tested states had at least 6.54:1 measured text contrast. |
+| What the line means | Completing a stop updates the filled fraction. Active time alone can change the delivery-pace band without changing the filled length. The renderer uses the existing Drive clock and workload totals, with no new GPS watch, network request or periodic timer. It does not checkpoint routes. |
+| Preferences | Fresh installs, legacy styles, explicit false, an empty readings list, invalid values, and saved/portable named layouts were checked. Switching a saved Rail to Ribbon originally needed a reload; after correction the final UI suite verified immediate display, hide/show and return to classic with no route changes. |
+| Original dial | Prepare, Instant, delayed local write/failure, manual-then-auto departure, cancellation, and rapid deliberate taps checked. The classic layout matrix covered 216 cases without a rim or fallback failure. |
+| Site update and recovery | Tested both 11.1.1 → 11.1.3 and 11.1.2 → 11.1.3, including warm offline launch and parked rollback: 17 checks per path. A 203-stop route with 6,000 fixes, a rescue, gap and tote survived. Retry produced one 204-stop finished route, preserving the baseline geometry; the deleted fixture stayed deleted. |
+| GitHub project path | On loopback under /RouteHeat/, the service worker cached 74 in-scope URLs. The new ribbon, layout editor and versioned app assets were present. Fresh Drive opened offline with a neutral, empty-route reading. |
+
+**Parked phone check:** after a portable backup and update, open Drive → Layout → Progress display. Switch from your existing style to Pace Ribbon. Try the Pace and Aurora palettes, toggle Soft edge glow, and return to Drive. Verify that the stop total, four location keys and package controls are unchanged. Compare the daylight and night appearance on your actual display; synthetic checks cannot establish outdoor glare, speaker behavior or iPhone thermal performance. Do not use controls while moving.
+
+## Previous release: 11.1.2
 
 **Ready for a parked phone trial, not a claim of physical iPhone certification.** Compared with the existing v11.1.1 main revision `67426acbee95822c83b0d66250ea23c84d562095`. Verification used isolated synthetic data in local Chromium on Windows, mobile viewports and deterministic GPS/audio scenarios. No live routes, production accounts, Android project, backend or public deployment were changed.
 

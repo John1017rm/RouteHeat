@@ -33,11 +33,14 @@
     command:makeLayout('command','Command 9','Progress, package dial, corner locations and nine compact readings.','bottom','large',['stops','packages','remaining','time','last','goal','finish','projections','distance']),
     custom:makeLayout('custom','Custom','Choose your dial position, size and information cards.','right','medium',[...core])
   });
-  const defaults = Object.freeze({version:1,layout:'balanced',position:'right',size:'medium',dial:'arc',progress:'rail',showProgress:true,countPackages:false,stopEntryMode:'instant',packagePosition:'dial',multiLayout:'dock',cornerSize:'regular',cardColumns:'auto',totePosition:'dock',toteStyle:'detailed',routeControlsPosition:'dock',routeControlsStyle:'split',toteSound:'bloom',screenMode:'scroll',routeBars:'expanded',cards:Object.freeze([...core])});
+  const defaults = Object.freeze({version:1,layout:'balanced',position:'right',size:'medium',dial:'arc',progress:'ribbon',showProgress:true,ribbonLook:'gradient',ribbonPalette:'pace',ribbonGlow:true,ribbonFields:Object.freeze(['pace','remaining']),countPackages:false,stopEntryMode:'instant',packagePosition:'dial',multiLayout:'dock',cornerSize:'regular',cardColumns:'auto',totePosition:'dock',toteStyle:'detailed',routeControlsPosition:'dock',routeControlsStyle:'split',toteSound:'bloom',screenMode:'scroll',routeBars:'expanded',cards:Object.freeze([...core])});
   const positions = Object.freeze(['right','left','bottom','top']);
   const sizes = Object.freeze(['small','medium','large','xl']);
   const dials = Object.freeze(['arc','orbit','panel','motor','rail','flight']);
-  const progressStyles = Object.freeze(['rail','segments','beacon']);
+  const progressStyles = Object.freeze(['ribbon','rail','segments','beacon']);
+  const ribbonLooks = Object.freeze(['gradient','splits','solid']);
+  const ribbonPalettes = Object.freeze(['pace','aurora','ember']);
+  const ribbonFields = Object.freeze(['pace','rate','remaining','locations','packages','percent']);
   const multiLayouts = Object.freeze(['dock','corners','above','below']);
   const totePositions = Object.freeze(['dock','above','below']);
   const toteStyles = Object.freeze(['detailed','compact','pill']);
@@ -57,13 +60,20 @@
     if(owns(input,'version')&&input.version!==1)input={};
     const value=key=>owns(input,key)?input[key]:undefined;
     const requested=value('layout'),layout=typeof requested==='string'&&owns(layouts,requested)?requested:defaults.layout,seed=layouts[layout];
-    const selected=value('cards');
+    const selected=value('cards'),requestedFields=value('ribbonFields');
+    const details=Array.isArray(requestedFields)?new Set(requestedFields.slice(0,64)):new Set(defaults.ribbonFields);
     const result={
       version:1,layout,
       position:positions.includes(value('position'))?value('position'):seed.position,
       size:sizes.includes(value('size'))?value('size'):seed.size,
       dial:dials.includes(value('dial'))?value('dial'):defaults.dial,
-      progress:progressStyles.includes(value('progress'))?value('progress'):defaults.progress,
+      // Only a genuinely absent preference is a fresh layout. Old partial files
+      // and named layouts without a style keep the original smooth rail.
+      progress:progressStyles.includes(value('progress'))?value('progress'):(raw==null?defaults.progress:'rail'),
+      ribbonLook:ribbonLooks.includes(value('ribbonLook'))?value('ribbonLook'):defaults.ribbonLook,
+      ribbonPalette:ribbonPalettes.includes(value('ribbonPalette'))?value('ribbonPalette'):defaults.ribbonPalette,
+      ribbonGlow:typeof value('ribbonGlow')==='boolean'?value('ribbonGlow'):defaults.ribbonGlow,
+      ribbonFields:ribbonFields.filter(id=>details.has(id)),
       countPackages:typeof value('countPackages')==='boolean'?value('countPackages'):layout==='parcels',
       stopEntryMode:value('stopEntryMode')==='prepare'?'prepare':'instant',
       cardColumns:value('cardColumns')==='three'?'three':'auto',
@@ -89,5 +99,5 @@
     const prior=normalize(current),id=typeof layoutId==='string'&&owns(layouts,layoutId)?layoutId:defaults.layout,seed=layouts[id];
     return normalize({...prior,layout:id,position:seed.position,size:seed.size,cardColumns:['left','right'].includes(seed.position)?'auto':prior.cardColumns,cards:[...seed.cards],...(id==='parcels'?{countPackages:true,packagePosition:'dial'}:{}),...(id==='command'?{countPackages:true,packagePosition:'dial',screenMode:'steady',cardColumns:'three',cornerSize:'large',multiLayout:'corners',totePosition:'dock',toteStyle:'compact',routeControlsPosition:'dock',routeControlsStyle:'minimized',showProgress:true}:{})});
   }
-  window.RouteHeatCustomize=Object.freeze({normalize,preset,defaults,layouts,cards,positions,sizes,dials,progressStyles,multiLayouts,totePositions,toteStyles,routeControlsPositions,routeControlsStyles,toteSounds});
+  window.RouteHeatCustomize=Object.freeze({normalize,preset,defaults,layouts,cards,positions,sizes,dials,progressStyles,ribbonLooks,ribbonPalettes,ribbonFields,multiLayouts,totePositions,toteStyles,routeControlsPositions,routeControlsStyles,toteSounds});
 })();

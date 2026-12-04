@@ -373,7 +373,8 @@
   }
   function setDriveAppearance(next,announce=true){
     const normalized=readDriveAppearance(next),raw=JSON.stringify(normalized),previousPreparedMode=preparedStopMode();
-    const clearManualArm=route&&autoMode==='off'&&!normalized.countPackages&&!['corners','above','below'].includes(normalized.multiLayout)&&route.autoServiceSession;
+    const permitsManualArm=appearance=>appearance.countPackages||['corners','above','below'].includes(appearance.multiLayout);
+    const clearManualArm=route&&autoMode==='off'&&permitsManualArm(driveAppearance)&&!permitsManualArm(normalized)&&route.autoServiceSession;
     driveAppearance=normalized;driveAppearanceRevision++;reconcilePreparedStopMode(previousPreparedMode);
     if(clearManualArm&&ensureRouteWriter())clearAutoMultiSession({save:true,reason:'package-counting-disabled'});
     try{localStorage.setItem(DRIVE_APPEARANCE_STORE,raw);durableDriveAppearanceRaw=null;}
@@ -1809,7 +1810,7 @@
   async function initBatteryHealth(){if(!navigator.getBattery){renderHealth();return;}try{batteryManager=await navigator.getBattery();['levelchange','chargingchange'].forEach(event=>batteryManager.addEventListener(event,renderHealth));}catch(error){}renderHealth();}
   function renderNeighborhoodSettingsStatus(){const toggle=$('#settingsNeighborhoodSnapshot'),status=$('#neighborhoodSettingsStatus');if(toggle)toggle.checked=neighborhoodSnapshotEnabled;if(!status)return;if(!neighborhoodSnapshotEnabled){status.textContent='Off · no Census lookup will run. Existing saved snapshots remain available until removed.';status.dataset.state='off';return;}const messages={ready:'On · signed in and ready to build after finished routes.',checking:'On · checking Cloud sign-in and Edge Function setup.','signed-out':'On · sign in to Cloud before RouteHeat can build snapshots.',offline:'On · saved snapshots work offline; new lookups wait for internet.','setup-error':'On · deploy the included Supabase Edge Function to finish setup.',error:'On · Neighborhood service needs attention before the next lookup.'};status.textContent=neighborhoodCloudState.message&&['setup-error','error'].includes(neighborhoodCloudState.status)?neighborhoodCloudState.message:(messages[neighborhoodCloudState.status]||messages.checking);status.dataset.state=neighborhoodCloudState.status;}
   function renderAtmosphereSettingsStatus(){if(!$('#settingsModal')?.classList.contains('open'))return;const toggle=$('#settingsRouteAtmosphere'),status=$('#atmosphereSettingsStatus'),missing=window.RouteHeatAtmosphere?routes().filter(saved=>saved.endedAt&&window.RouteHeatAtmosphere.needsRefresh(saved)&&window.RouteHeatAtmosphere.coarseRoutePoint(saved)).length:0;if(toggle)toggle.checked=atmosphereEnabled;if(status)status.textContent=atmosphereEnabled?`On · ${missing?`${missing} saved route day${missing===1?' is':'s are'} ready to fill.`:'new saved routes will build automatically.'}`:'Off · existing saved atmosphere cards are kept.';if($('#backfillRouteAtmosphere'))$('#backfillRouteAtmosphere').disabled=!atmosphereEnabled||!missing;}
-  let driveStudioReturnFocus=null,driveDistanceDisplayCache=null,driveDockObserver=null;
+  let driveStudioReturnFocus=null,driveDistanceDisplayCache=null,driveDockObserver=null,lastDriveProgressSnapshot=null;
   function applyDriveAppearance(){
     const view=$('#driveView'),appearance=window.RouteHeatCustomize.normalize(driveAppearance);if(!view)return;
     for(const [name,value] of Object.entries({driveLayout:appearance.layout,drivePosition:appearance.position,driveSize:appearance.size,driveDial:appearance.dial,driveProgress:appearance.progress,cardColumns:appearance.cardColumns,cornerSize:appearance.cornerSize}))view.dataset[name]=value;
@@ -1818,6 +1819,12 @@
     view.querySelectorAll('[data-drive-card]').forEach(card=>{card.hidden=!selected.has(card.dataset.driveCard);card.style.order=String(appearance.cards.indexOf(card.dataset.driveCard));});
     view.dataset.cardsEmpty=String(!appearance.cards.length);
     $('#driveCards').hidden=!appearance.cards.length;$('#driveProgress').hidden=!appearance.showProgress;
+    // Restyle the already-computed counters immediately. Changing appearance
+    // does not scan stops or GPS, nor wait for the next full-panel refresh.
+    if(view.classList.contains('active')&&lastDriveProgressSnapshot?.routeId===(route?.id??null)&&lastDriveProgressSnapshot){
+      paintDriveProgress(lastDriveProgressSnapshot);
+      if(appearance.progress==='ribbon'&&appearance.showProgress)paintPaceInstrument(route?activeMs(route):0);
+    }
     if(typeof renderDriveFacts==='function')renderDriveFacts();
     renderDriveExtraReadings(routePackageStats(route));renderPackageControls();window.RouteHeatDriveGrid?.apply(appearance);
   }
@@ -1829,11 +1836,23 @@
     presets.innerHTML=Object.values(api.layouts).filter(item=>item.id!=='custom').map(item=>`<button type="button" data-drive-preset="${item.id}" aria-pressed="false">${driveStudioMiniature(item)}<span><b>${escapeHtml(item.label)}</b><small>${escapeHtml(item.description)}</small></span><i class="studio-selected-mark" aria-hidden="true">✓</i></button>`).join('');
     cards.innerHTML=api.cards.map(card=>`<div class="studio-card-choice" data-card-row="${card.id}"><label><input type="checkbox" data-drive-card-choice="${card.id}"><span><b>${escapeHtml(card.label)}</b><small>${escapeHtml(card.description)}</small></span></label><span class="studio-card-order" aria-hidden="true"></span><div class="studio-card-moves"><button type="button" data-move-card="${card.id}" data-direction="-1" aria-label="Move ${escapeHtml(card.label)} earlier">↑</button><button type="button" data-move-card="${card.id}" data-direction="1" aria-label="Move ${escapeHtml(card.label)} later">↓</button></div></div>`).join('');presets.dataset.ready='true';
   }
-  function syncDriveAppearanceControls(){
+  function syncDriveAppearanceControls(studioOpening=false){
     initDriveStudio();const api=window.RouteHeatCustomize,appearance=api.normalize(driveAppearance),layout=api.layouts[appearance.layout];
     document.querySelectorAll('[data-drive-preset]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.drivePreset===appearance.layout)));
     for(const [id,key] of [['driveInfoPosition','position'],['driveDialSize','size'],['driveDialStyle','dial'],['driveProgressStyle','progress'],['driveMultiLayout','multiLayout'],['driveTotePosition','totePosition'],['driveToteStyle','toteStyle'],['driveRouteControlsPosition','routeControlsPosition'],['driveRouteControlsStyle','routeControlsStyle'],['driveToteSound','toteSound'],['driveScreenMode','screenMode'],['driveRouteBars','routeBars'],['driveCardColumns','cardColumns'],['driveCornerSize','cornerSize']])if($('#'+id))$('#'+id).value=appearance[key];
     if($('#driveShowProgress'))$('#driveShowProgress').checked=appearance.showProgress;
+    const ribbonOptions=$('#driveRibbonOptions'),useRibbon=appearance.progress==='ribbon';
+    if(ribbonOptions&&(studioOpening||$('#driveCustomizeModal').classList.contains('open'))){
+      ribbonOptions.hidden=!useRibbon;
+      if(useRibbon){
+        $('#driveRibbonLook').value=appearance.ribbonLook;$('#driveRibbonPalette').value=appearance.ribbonPalette;
+        $('#driveRibbonGlow').checked=appearance.ribbonGlow;
+        $('#driveRibbonPaletteHelp').textContent=appearance.ribbonPalette==='aurora'?'Aurora keeps a teal and violet palette.':appearance.ribbonPalette==='ember'?'Ember keeps a gold and coral palette.':'Pace colors change with your delivery pace.';
+        for(const input of ribbonOptions.querySelectorAll('input[data-ribbon-field]'))input.checked=appearance.ribbonFields.includes(input.dataset.ribbonField);
+        $('#driveRibbonFieldCount').textContent=appearance.ribbonFields.length?appearance.ribbonFields.length+' selected':'Stops only';
+        window.RouteHeatPaceRibbon?.preview($('#driveRibbonSample'),appearance);
+      }
+    }
     for(const button of document.querySelectorAll('[data-control-preset]')){const preset=driveControlPresets[button.dataset.controlPreset];button.setAttribute('aria-pressed',String(!!preset&&Object.entries(preset).every(([key,value])=>Array.isArray(value)?JSON.stringify(appearance[key])===JSON.stringify(value):appearance[key]===value)));}
     if($('#toteSoundStatus'))$('#toteSoundStatus').textContent=!soundEnabled?'Confirmation sounds are off in Settings.':appearance.toteSound==='off'?'Tote sound is off.':`Uses your confirmation sound volume · ${soundVolume}%.`;
     document.querySelectorAll('[data-card-row]').forEach(row=>{const id=row.dataset.cardRow,index=appearance.cards.indexOf(id),shown=index>=0;row.querySelector('input').checked=shown;row.style.order=String(shown?index:100+api.cards.findIndex(card=>card.id===id));row.querySelector('.studio-card-order').textContent=shown?String(index+1):'';row.querySelectorAll('button').forEach(button=>{button.disabled=!shown||(button.dataset.direction==='-1'?index===0:index===appearance.cards.length-1);});});
@@ -1851,7 +1870,7 @@
       apply:p=>{setDriveAppearance(p.appearance,false);if(driveMode!==p.mode)setDriveMode(p.mode==='pro',false);},
       checkpoint:raw=>queueDurableCommit('layout-library',{[window.RouteHeatLayoutLibrary.key]:raw},true)
     });
-    driveStudioReturnFocus=opener;hideDeliveryFeedback();if($('#settingsModal').classList.contains('open'))closeSettings();syncDriveAppearanceControls();const modal=$('#driveCustomizeModal');modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>$('#closeDriveStudio').focus(),0);
+    driveStudioReturnFocus=opener;hideDeliveryFeedback();if($('#settingsModal').classList.contains('open'))closeSettings();syncDriveAppearanceControls(true);const modal=$('#driveCustomizeModal');modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>$('#closeDriveStudio').focus(),0);
   }
   function closeDriveStudio(viewDrive=false){
     const modal=$('#driveCustomizeModal');modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.classList.remove('modal-scroll-locked');
@@ -1963,7 +1982,7 @@
     saved.atmosphere=updated;touchRoute(saved,true);all[index]=saved;if(!saveRoutes(all)){toast('Could not save the observation. Try again after freeing device storage.');return false;}
     window.dispatchEvent(new CustomEvent('routeheat:route-saved',{detail:{route:saved,source:'atmosphere'}}));renderHistory();renderOpenAtmosphereCards(routeId);toast(observation?'Your weather observation is saved':'Weather observation removed');return true;
   }
-  function openWhatsNew(force=false){if(!force&&(route||document.querySelector('.modal.open')))return false;whatsNewReturnFocus=document.activeElement;try{localStorage.setItem(WHATS_NEW_STORE,'11.1.2');}catch{}const modal=$('#whatsNewModal'),closeButton=$('#closeWhatsNew'),doneButton=$('#doneWhatsNew');closeButton.onclick=()=>closeWhatsNew();doneButton.onclick=()=>closeWhatsNew();modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>doneButton.focus(),0);return true;}
+  function openWhatsNew(force=false){if(!force&&(route||document.querySelector('.modal.open')))return false;whatsNewReturnFocus=document.activeElement;try{localStorage.setItem(WHATS_NEW_STORE,'11.1.3');}catch{}const modal=$('#whatsNewModal'),closeButton=$('#closeWhatsNew'),doneButton=$('#doneWhatsNew');closeButton.onclick=()=>closeWhatsNew();doneButton.onclick=()=>closeWhatsNew();modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>doneButton.focus(),0);return true;}
   function closeWhatsNew(restoreFocus=true){const modal=$('#whatsNewModal'),focus=whatsNewReturnFocus;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');whatsNewReturnFocus=null;if(!document.querySelector('.modal.open'))document.body.classList.remove('modal-scroll-locked');if(restoreFocus&&focus?.isConnected&&focus.getClientRects().length)setTimeout(()=>focus.focus(),0);}
   // Release notes are available in Settings. Do not put a timed modal over the first navigation gesture.
   function renderOrchestraCard(saved,selector,{compact=false}={}){const card=$(selector);if(!card||!saved||!window.RouteHeatOrchestra)return;card.innerHTML=window.RouteHeatOrchestra.renderCard(saved,{compact});card.hidden=false;}
@@ -2523,7 +2542,7 @@
   function openSweep(){if(!route||routeFinishing||!ensureRouteWriter())return;if(route.plannedStops<=route.stops.length){toast('There are no planned stops remaining to hand off');return;}pendingSweepRouteId=String(route.id);closeRouteTools();$('#sweepStops').value='';$('#sweepPackages').value='';$('#sweepError').textContent='';updateSweepPreview();$('#sweepModal').classList.add('open');$('#sweepModal').setAttribute('aria-hidden','false');setTimeout(()=>$('#sweepStops').focus(),0);}
   function confirmSweep(){if(!route||routeFinishing||String(route.id)!==pendingSweepRouteId||!ensureRouteWriter())return;try{const session=route.delaySession;if(session?.lastAt&&Date.now()-session.lastAt<12000&&session.lastSpeed>=1.9)throw new Error('Wait until you are parked to record a handoff.');const event=window.RouteHeatDrive1020.applySweep(route,{stops:$('#sweepStops').value,packages:$('#sweepPackages').value},Date.now(),eventId('sweep'));if(!event)return;touchRoute(route,true);saveActiveRoute(true,true,'route-swept');closeSweep();renderLive();toast(event.stops+' stops handed off · your delivered count is unchanged');}catch(error){$('#sweepError').textContent=error.message;}}
   $('#toolsGotSwept').addEventListener('click',openSweep);$('#sweepStops').addEventListener('input',updateSweepPreview);$('#cancelSweep').addEventListener('click',closeSweep);$('#confirmSweep').addEventListener('click',confirmSweep);$('#sweepModal').addEventListener('click',event=>{if(event.target.id==='sweepModal')closeSweep();});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#sweepModal').classList.contains('open'))closeSweep();});
-  function driveWorkloadReadout(active,count,locations,planned,remaining,packages,delivered){
+  function driveWorkloadReadout(active,count,locations,planned,remaining,packages,delivered,ribbonHost=null){
     const text=(id,value)=>{const el=document.getElementById(id);if(el&&el.textContent!==value)el.textContent=value;};
     const suffix=(done,total)=>done>total?`${done-total} over plan`:`${total-done} left`;
     const scan=active?route.amazon?.summary:null,scannedLocations=optionalInteger(scan?.totalLocations);
@@ -2533,6 +2552,10 @@
       &&!Number(scan?.stopsSuccessful)&&!routeRescuePhases(route).length&&!route?.sweeps?.length?scannedLocations:null;
     const known=Number(delivered?.countedStops)||0,missing=Math.max(0,count-known);
     const pkgDone=known?delivered.delivered:count===0?0:null,packagePlan=packages.total;
+    if(ribbonHost){
+      window.RouteHeatPaceRibbon.workload(ribbonHost,driveAppearance,{active,count,locations,planned,locPlan,pkgDone,packagePlan,missing,partialPlan:packages.partial});
+      return;
+    }
     const packageValue=pkgDone==null?'—':String(pkgDone)+(missing?'+':'');
     const maxLeft=missing&&packages.complete&&packagePlan!=null&&packagePlan>(pkgDone??0)?packagePlan-(pkgDone??0):null;
     const packageNote=packagePlan!=null&&packages.complete&&!missing&&pkgDone!=null?suffix(pkgDone,packagePlan)
@@ -2551,7 +2574,7 @@
   function paintPaceInstrument(elapsed,packageStats){
     const d=paceInstrumentParts||(paceInstrumentParts={
       view:$('#driveView'),face:$('#driveStopBtn'),number:$('#drivePace'),label:$('#drivePaceState'),
-      delta:$('#driveProDelta'),goalText:$('#driveGoal'),description:$('#drivePaceDescription'),
+      delta:$('#driveProDelta'),goalText:$('#driveGoal'),description:$('#drivePaceDescription'),ribbonHost:$('#driveProgress'),
       numerals:[...document.querySelectorAll('.drive-heritage-gauge .instrument-numerals text')]
     });
     if(document.hidden||!d.view.classList.contains('active'))return;
@@ -2560,6 +2583,9 @@
     const valid=Number.isFinite(actual)&&actual>0,display=valid?actual.toFixed(1):'—';
     const ratio=valid?actual/Math.max(1,goal):0;
     const state=!route||count<2||!valid?'neutral':ratio>=1.03?'fast':ratio>=.93?'steady':'slow';
+    if(driveAppearance.progress==='ribbon'&&!d.ribbonHost.hidden){
+      window.RouteHeatPaceRibbon?.reading(d.ribbonHost,driveAppearance,{active:!!route,paused:!!route?.pausedAt,count,elapsed,actual,goal:Number(route?.paceGoal)});
+    }
     const text=(el,s)=>{if(el&&el.textContent!==s)el.textContent=s;};
     const prop=(style,key,s)=>{if(style.getPropertyValue(key)!==s)style.setProperty(key,s);};
     const ds=d.view.dataset,fs=d.face.style,modern=Math.min(1,ratio/1.5);
@@ -2589,10 +2615,20 @@
     text(d.description,!route?'Overall delivery stops per active hour. Start a route to see your pace.':
       (valid?display+' completed stops per active hour. ':'No pace yet. ')+'Diamond: goal '+goal+' stops per hour. Paused time is excluded.');
   }
+  function paintDriveProgress(snapshot){
+    const {active,count,locations,planned,remaining,packages,delivered,rawProgress,barProgress}=snapshot,progress=$('#driveProgress');
+    if(driveAppearance.progress==='ribbon'&&window.RouteHeatPaceRibbon){
+      if(!progress.hidden){driveWorkloadReadout(active,count,locations,planned,remaining,packages,delivered,progress);}
+    }else{
+      progress.setAttribute('aria-valuemax',String(planned||100));progress.setAttribute('aria-valuenow',String(active?Math.min(count,planned):0));progress.setAttribute('aria-valuetext',driveWorkloadReadout(active,count,locations,planned,remaining,packages,delivered));$('#driveProgressFill').style.width=`${barProgress}%`;$('#driveProgressPercent').textContent=active?`${Math.round(rawProgress)}%`:'0%';$('#driveProgressCount').textContent=active?`${count} of ${planned} stops · ${locations} location${locations===1?'':'s'}${delivered?.countedStops?` · ${delivered.delivered}${delivered.complete?'':'+'}${packages.total!=null?`/${packageTotalLabel(packages)}`:''} pkg`:packages.total!=null?` · ${packageTotalLabel(packages)} planned pkg`:''}`:'0 of 0 stops';$('#driveProgressLeft').textContent=!active?'Set your stop goal to begin':remaining?`${remaining} stop${remaining===1?'':'s'} left`:count>planned?`${count-planned} beyond today’s goal`:'Stop goal reached';progress.classList.toggle('complete',active&&remaining===0);
+    }
+  }
   function renderDrive(sharedEta=null,sharedCoach=null){
     const active=!!route,count=route?.stops.length||0,locations=routeLocations(route),packages=routePackageStats(route),planned=active?Math.max(0,route.plannedStops):0,elapsed=active?activeMs(route):0,last=route?.stops.at(-1),actual=count&&elapsed?pace(elapsed/count):0,remaining=active?Math.max(0,planned-count):0,paused=!!route?.pausedAt,rawProgress=active?(planned?count/planned*100:100):0,barProgress=Math.min(100,rawProgress),eta=active?(sharedEta||etaEstimate(route)):null,coach=sharedCoach||smartCoachInsight(route,eta);
     $('#driveState').textContent=!active?'Ready to start':paused?'Route paused':routeRescuePhases(route).length?`${currentRoutePhase(route)?.label||'Rescue'} in progress`:'Route in progress';$('#driveStops').textContent=active?`${count} / ${locations}`:'0 / 0';$('#driveTime').textContent=formatDuration(elapsed).slice(0,5);$('#driveLast').textContent=last?`${pace(last.segmentMs).toFixed(1)}/hr`:'—';$('#driveFinish').textContent=active?(eta?.label||'—'):'—';const driveConfidence=$('#driveEtaConfidence');if(driveConfidence){driveConfidence.className=`eta-confidence ${active?eta?.confidence||'low':'waiting'}`;driveConfidence.textContent=active?`${eta.confidence} confidence`:'Starts after stop data';}const driveCoach=$('#driveCoach');if(driveCoach){driveCoach.hidden=!active;driveCoach.className=`drive-coach coach-insight ${coach.tone}`;const title=driveCoach.querySelector('b'),message=driveCoach.querySelector('p');if(title)title.textContent=coach.title;if(message)message.textContent=coach.text;}
-    const delivered=window.RouteHeatPackages?.summary(route),progress=$('#driveProgress');progress.setAttribute('aria-valuemax',String(planned||100));progress.setAttribute('aria-valuenow',String(active?Math.min(count,planned):0));progress.setAttribute('aria-valuetext',driveWorkloadReadout(active,count,locations,planned,remaining,packages,delivered));$('#driveProgressFill').style.width=`${barProgress}%`;$('#driveProgressPercent').textContent=active?`${Math.round(rawProgress)}%`:'0%';$('#driveProgressCount').textContent=active?`${count} of ${planned} stops · ${locations} location${locations===1?'':'s'}${delivered?.countedStops?` · ${delivered.delivered}${delivered.complete?'':'+'}${packages.total!=null?`/${packageTotalLabel(packages)}`:''} pkg`:packages.total!=null?` · ${packageTotalLabel(packages)} planned pkg`:''}`:'0 of 0 stops';$('#driveProgressLeft').textContent=!active?'Set your stop goal to begin':remaining?`${remaining} stop${remaining===1?'':'s'} left`:count>planned?`${count-planned} beyond today’s goal`:'Stop goal reached';progress.classList.toggle('complete',active&&remaining===0);
+    const delivered=window.RouteHeatPackages?.summary(route);
+    lastDriveProgressSnapshot={routeId:route?.id??null,active,count,locations,planned,remaining,packages,delivered,rawProgress,barProgress};
+    paintDriveProgress(lastDriveProgressSnapshot);
     const stopButton=$('#driveStopBtn'),stopDisabled=!active||paused,nextStop=active?route.amazon.nextStopNumber:1;$('#driveStartBtn').hidden=active;$('#driveToolsBtn').disabled=!active;stopButton.disabled=stopDisabled;stopButton.setAttribute('aria-label',!active?'Stop complete. Start a route first.':paused?'Stop complete unavailable while route is paused.':`Stop complete. Next is Amazon stop ${nextStop}. Current pace ${actual?actual.toFixed(1):'not yet available'} stops per hour.`);$('#driveMultiStopBtn').disabled=stopDisabled;$('#driveToteBtn').disabled=stopDisabled;$('#drivePauseBtn').disabled=!active;$('#driveFinishBtn').disabled=!active;$('#drivePauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause';$('#driveStopHint').textContent=!active?'Start your route first':paused?'Route paused':route?.autoServiceSession?`${armedMultiLocationCount()} locations armed · tap for manual save`:`Tap once · Amazon stop ${nextStop}`;renderToteControls(true);$('#driveView').dataset.routeState=!active?'idle':paused?'paused':'active';paintPaceInstrument(elapsed,packages);if($('#driveProRemaining'))$('#driveProRemaining').textContent=!active?'READY':remaining?`${remaining} LEFT`:'GOAL MET';if($('#driveProFinish'))$('#driveProFinish').textContent=active?(eta?.label||'LEARNING'):'NO ETA';renderGhostRun();renderAutoMultiArm();renderDriveFacts();renderDriveExtraReadings(packages,eta,delivered);renderStopClock();
   }
 
@@ -4041,6 +4077,13 @@
   $('#driveControlPresets')?.addEventListener('click',event=>{const preset=driveControlPresets[event.target.closest('[data-control-preset]')?.dataset.controlPreset];if(preset){setDriveAppearance({...driveAppearance,...preset,layout:'custom'},false);renderAutoMultiArm();}});
   $('#previewToteSound')?.addEventListener('click',()=>void playToteSound(true));
   $('#driveShowProgress')?.addEventListener('change',event=>changeDriveStudioField('showProgress',event.target.checked));
+  $('#driveRibbonLook')?.addEventListener('change',event=>changeDriveStudioField('ribbonLook',event.target.value));
+  $('#driveRibbonPalette')?.addEventListener('change',event=>changeDriveStudioField('ribbonPalette',event.target.value));
+  $('#driveRibbonGlow')?.addEventListener('change',event=>changeDriveStudioField('ribbonGlow',event.target.checked));
+  $('#driveRibbonReadouts')?.addEventListener('change',event=>{
+    if(!event.target.matches('[data-ribbon-field]'))return;
+    changeDriveStudioField('ribbonFields',[...event.currentTarget.querySelectorAll('[data-ribbon-field]:checked')].map(input=>input.dataset.ribbonField));
+  });
   $('#driveCardChoices')?.addEventListener('change',event=>{const input=event.target.closest('[data-drive-card-choice]');if(!input)return;const id=input.dataset.driveCardChoice,cards=driveAppearance.cards.filter(card=>card!==id);if(input.checked)cards.push(id);if(id==='packageCounter'){setDriveAppearance({...driveAppearance,layout:'custom',cards,countPackages:input.checked,packagePosition:'card'},false);renderAutoMultiArm();syncDriveAppearanceControls();}else changeDriveStudioField('cards',cards);});
   $('#driveCardChoices')?.addEventListener('click',event=>{const button=event.target.closest('[data-move-card]');if(button)moveDriveCard(button.dataset.moveCard,Number(button.dataset.direction));});
   $('#driveStudioThemes')?.addEventListener('click',event=>{const button=event.target.closest('[data-studio-theme]');if(button)setDriveStudioTheme(button.dataset.studioTheme);});

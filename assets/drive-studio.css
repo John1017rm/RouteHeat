@@ -143,6 +143,21 @@
 .studio-fields select{width:100%;min-height:46px;padding:10px 30px 10px 11px;border:1px solid var(--rh-border-strong);border-radius:11px;background:var(--rh-surface-raised);color:var(--text);font:inherit;font-size:1rem;}
 .studio-progress-toggle{display:flex;align-items:center;gap:10px;font-size:.875rem;min-height:48px;margin-top:10px;}
 .studio-progress-toggle input,.studio-card-choice input{width:22px;height:22px;accent-color:var(--accent);flex-shrink:0;}
+.studio-progress-panel #driveRibbonOptions[hidden]{display:none;}
+.studio-progress-panel .studio-progress-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:end;gap:8px 12px;}
+.studio-progress-panel .studio-progress-row .studio-fields{grid-template-columns:minmax(0,1fr);}
+.studio-progress-panel .studio-progress-row .studio-progress-toggle{margin:0;}
+.studio-ribbon-preview{margin:1rem 0;padding:.85rem .75rem;background:var(--rh-surface-raised);border-radius:12px;}
+.studio-ribbon-preview figcaption{font-size:.8125rem;font-weight:750;color:var(--text);margin-bottom:.45rem;}
+.studio-ribbon-preview figcaption span{color:var(--rh-text-subtle);font-weight:550;}
+.ribbon-readouts{border-block-start:1px solid var(--rh-border-soft);}
+.ribbon-readouts summary{display:list-item;cursor:pointer;color:var(--text);padding:12px 0;font-weight:750;line-height:1.4;}
+.ribbon-readouts summary span{display:inline-block;margin-inline-start:.4rem;font-weight:550;font-size:.8125rem;color:var(--rh-text-subtle);}
+.ribbon-field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.3rem),1fr));gap:0 .4rem;}
+.ribbon-field-grid label{display:flex;align-items:center;min-height:44px;gap:.45rem;color:var(--text);font-weight:600;font-size:.875rem;cursor:pointer;min-width:0;}
+.ribbon-field-grid input{accent-color:var(--accent);width:1.25rem;height:1.25rem;flex-shrink:0;}
+.studio-progress-panel .studio-note{margin-top:.55rem;}
+@media(max-width:350px){.studio-progress-panel .studio-progress-row{grid-template-columns:1fr;}}
 .studio-note{color:var(--rh-text-subtle);font-size:.8125rem;line-height:1.5;margin:6px 0 12px;}
 .studio-card-section{border-top:1px solid var(--rh-border-soft);border-bottom:1px solid var(--rh-border-soft);padding:16px 0;}
 .studio-card-section>summary{font-size:.9375rem;font-weight:800;cursor:pointer;min-height:44px;padding:12px 0;}
