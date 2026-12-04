@@ -16,12 +16,11 @@
       if(!positive(s.timestamp)||!positive(prev.timestamp)||s.timestamp<=prev.timestamp||!positive(s.segmentMs)||s.segmentMs>s.timestamp-prev.timestamp+1000)return unknown('Interval unavailable');
       return {ms:s.segmentMs,kind:'interval',label:'Active completion interval'};
     }
-    const note=s.delayReason;
-    if(note&&positive(note.observedStationaryMs))return {ms:note.observedStationaryMs,kind:'observed',label:note.hasGpsGap?'Stationary samples · gaps excluded':'Stationary samples'};
-    if(positive(s.serviceEstimateMs)&&['motion','gps'].includes(s.serviceEstimateSource)){
-      return {ms:s.serviceEstimateMs,kind:'estimate',label:s.serviceEstimateSource==='motion'?'Motion-based estimate':'GPS proximity estimate'};
-    }
-    return unknown('No parked-time sample');
+    const ms=root.RouteHeatDrive1020?.measured(s);
+    if(positive(ms))return {ms,kind:'observed',label:s.source==='auto'?'Driver-armed stop · stationary GPS':s.source==='suggested'?'Accepted suggestion · stationary GPS':'Marked delivery · stationary GPS'};
+    if(s.source==='auto')return unknown('No driver-confirmed parked sample');
+    if(s.serviceEstimateMs||s.delayReason?.observedStationaryMs)return unknown('Unverified estimate excluded');
+    return unknown('No verified parked sample');
   }
   function model(route,metric='parked',offset=0){
     const stops=Array.isArray(route?.stops)?route.stops:[],count=stops.length;
@@ -59,10 +58,10 @@
   function paint(){
     const route=getRoute(),m=model(route,metric,offset),parked=metric==='parked';offset=m.page;
     const empty=sheet.querySelector('.st-empty'),bars=sheet.querySelector('.st-bars'),axis=sheet.querySelector('.st-axis'),tbody=sheet.querySelector('tbody');
-    by('st-times-sub').textContent=parked?'Stationary van time from GPS samples or saved estimates. It isn’t time at the doorstep.':'Active time from one completed stop to the next. Includes travel and delivery; recorded pauses are excluded.';
+    by('st-times-sub').textContent=parked?'Only continuous stationary GPS at a stop you marked, armed or accepted. Traffic alone isn’t a delivery. This measures the van, not time at the door.':'Active time from one completed stop to the next. Includes travel and delivery; recorded pauses are excluded.';
     sheet.querySelectorAll('[data-st]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.st===metric)));
     by('st-median').textContent=time(m.median);by('st-coverage').textContent=m.known+' / '+m.rows.length;
-    by('st-chart-title').textContent=parked?'Parked at stop':'Completion intervals';
+    by('st-chart-title').textContent=parked?'Parked at marked deliveries':'Completion intervals';
     // A labeled, zero-based scale avoids implying a timing difference where no sample exists.
     const ceiling=m.peak==null?null:Math.ceil(m.peak/(m.peak>300000?60000:m.peak>30000?30000:5000))*(m.peak>300000?60000:m.peak>30000?30000:5000);
     by('st-scale').textContent=ceiling?'0 – '+time(ceiling):'';
@@ -75,7 +74,7 @@
       const tr=el('tr'),id=el('th','',String(r.number));id.scope='row';tr.append(id,el('td','st-time',time(r.ms)),el('td','',r.label));tbody.append(tr);
     }
     const legend=sheet.querySelector('.st-legend');legend.replaceChildren();
-    const items=parked?[['observed','Stationary samples'],['estimate','GPS estimate'],['missing','No sample']]:[['interval','Active interval'],['missing','No interval']];
+    const items=parked?[['observed','Stationary samples'],['missing','No verified sample']]:[['interval','Active interval'],['missing','No interval']];
     for(const [k,label] of items){const l=el('span','st-key '+k);l.append(el('i'),document.createTextNode(label));legend.append(l);}
     by('st-window').textContent=m.count?(m.start+1)+'–'+m.end+' of '+m.count:'No completed stops';
     sheet.querySelector('[data-page="1"]').disabled=m.page>=m.max;sheet.querySelector('[data-page="-1"]').disabled=m.page===0;

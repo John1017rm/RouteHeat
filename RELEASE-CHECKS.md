@@ -1,4 +1,20 @@
-# RouteHeat 11.1.1 • Web release checks
+# RouteHeat 11.1.2 • Web release checks
+
+**Ready for a parked phone trial, not a claim of physical iPhone certification.** Compared with the existing v11.1.1 main revision `67426acbee95822c83b0d66250ea23c84d562095`. Verification used isolated synthetic data in local Chromium on Windows, mobile viewports and deterministic GPS/audio scenarios. No live routes, production accounts, Android project, backend or public deployment were changed.
+
+| Check | Result and limits |
+| --- | --- |
+| Hourly Drive update | 12 model/browser checks. Counts include deliveries at the boundary, not later stops when the app returns. Yesterday is preferred only if comparable; an older shift is labeled with its actual date. No match or weak forecast is not invented. Latest reading survives reload; no backlogged alerts. Daylight Standard (390 × 844) and dark Pro (428 × 926) displayed the reading fully below the dial without scrolling. |
+| Traffic and delivery timing | 10 groups, including three end-to-end browser journeys. A 75-second wait did not produce a duration; a later confirmed delivery recorded 30 seconds and survived reload. An armed auto stop and an accepted suggestion used their own parked samples. Gaps, pauses, old proximity estimates and unconfirmed traffic were not reported as measured deliveries. GPS alone cannot distinguish a customer from a traffic light. |
+| Stop/tote audio | Tested interruptions, lost focus, stale cues, trusted-tap recovery, no-event frozen clocks, mute, volume, and Settings test without a delivery. Native browser tests check Web Audio scheduling; synthetic interruption states are not an actual iOS phone call. No proof of physical output, Bluetooth routing, or background audio is implied. |
+| Controls and geometry | Checked Prepare, Instant, recent automatic package assignment, auto departure after manual completion, canceled and rapid presses, Undo, and write failures. 216 synthetic dial layout cases with no rim/fallback failure; minimum measured interactive target was 44 CSS pixels in that matrix. |
+| Offline/update/recovery | 17 upgrade checks. A 203-stop active route with 6,000 fixes, a GPS gap, rescue, tote, layouts and audio choices survived the update and warm offline launch. A retried finish produced exactly one 204-stop route with the same compacted geometry as v11.1.1. Parked rollback retained the route and did not resurrect the deleted fixture. |
+| Calendar taps | Five saved shifts, 10,000 GPS fixes, five day selections per build. The median synchronous day-click handler fell from 20.6 ms to 7.8 ms. Repeated archive reads went from two per selection to zero; all five route summary recalculations were avoided. Selected days, route IDs and counts matched. This measures a handler, not physical touch latency. |
+| First-tab performance | Three simulated cold selections per view with five saved shifts. Median click-to-post-frame opportunity (ms), v11.1.1 → candidate: Drive 50 → 63; History 124 → 110; Atlas 112 → 105; Live 12 → 2. Samples were noisy; these are not blanket speedups or iPhone p95 results. History/Atlas remain the longest first opens. No continuous audio probe or added GPS watcher. |
+
+**Take this parked test on the iPhone Home Screen installation:** between routes, back up and update as described in the README. Use Settings → Feedback → Sound check. Take and end a real call, then try Test sound once without minimizing the app. Repeat after switching to Messages and back, and after a notification. Note whether the sound came out of the phone, van or Bluetooth device. At the next hour on a real shift, check the displayed time, comparator date and finish range when it is safe. No phone interaction while moving. OS suspension, thermal performance and real-world traffic classification are not certified.
+
+## Previous release: 11.1.1
 
 **Parked phone trial: GO. Physical iOS restart cause: not established.** Baseline: existing GitHub main `c97704d4807a7bbcd8d07fe0aacc8e10534b70cf` and deployed `routeheat-v1110-r1`. No external publication, production account writes, telemetry or Android changes.
 

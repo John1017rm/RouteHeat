@@ -1,0 +1,26 @@
+/* Device audio status is an optional parked Settings check, never a Drive alert. */
+#soundRecoveryPanel {
+  display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .85rem;
+  padding:.9rem 0;margin:.15rem 0 .35rem;border-block:1px solid var(--rh-border-soft,var(--line));
+  color:var(--text);text-align:start;
+}
+#soundRecoveryPanel .sound-check-copy {flex:1 1 10rem;min-width:0;}
+#soundRecoveryPanel .sound-check-copy>b {display:block;font-size:.94rem;line-height:1.3;}
+#soundRecoveryStatus {margin:.2rem 0 0;color:var(--text);font-size:.88rem;line-height:1.4;overflow-wrap:anywhere;}
+#soundRecoveryPanel .sound-check-help {flex:1 0 100%;font-size:.8rem;line-height:1.4;color:var(--muted);}
+#soundRecoveryPanel #testSound {
+  flex:0 1 auto;width:auto;min-width:6rem;max-width:100%;min-height:44px;margin:0;
+  padding:.45rem .85rem;border:1px solid var(--rh9-control-border,var(--line));
+  border-radius:.7rem;background:var(--panel2);color:var(--text);
+  font:700 .88rem/1.3 system-ui,sans-serif;text-transform:none;letter-spacing:normal;white-space:normal;
+}
+#soundRecoveryPanel #testSound:enabled:active {box-shadow:inset 0 2px 3px #0003;}
+#soundRecoveryPanel #testSound:focus-visible {outline:3px solid var(--accent);outline-offset:2px;}
+#soundRecoveryPanel #testSound:disabled {border-style:dashed;color:var(--muted);opacity:1;}
+#soundRecoveryPanel:is([data-state="blocked"],[data-state="interrupted"],[data-state="needs-tap"]) #soundRecoveryStatus {
+  color:var(--rh11-warning,var(--text));
+}
+@media (forced-colors:active) {
+  #soundRecoveryPanel #testSound {border-color:ButtonText;}
+  #soundRecoveryPanel #testSound:focus-visible {outline-color:Highlight;}
+}

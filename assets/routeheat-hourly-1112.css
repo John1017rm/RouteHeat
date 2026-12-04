@@ -1,0 +1,18 @@
+/* Inline, never a modal, fixed overlay, dismiss control, or tap target. The
+   ribbon is in the readings area, independent of the favorite dial geometry. */
+#driveHourlyCheckin[hidden],#driveHourlyCheckin [hidden]{display:none;}
+#driveView #driveHourlyCheckin{
+  pointer-events:none;order:-2;grid-column:1/-1;display:grid;align-content:center;
+  grid-template-columns:auto minmax(0,1fr);gap:.14rem .6rem;min-width:0;text-align:start;
+  padding:.41rem .72rem;border-radius:.65rem;border:1px solid var(--rh-border-soft,var(--line));
+  background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 9%,var(--panel)),var(--panel) 85%);
+  color:var(--text);font-family:system-ui,sans-serif;
+}
+#driveHourlyCheckin .hourly-label{align-self:center;color:var(--rh11-note,var(--muted));font-size:.68rem;letter-spacing:.04em;font-weight:760;}
+#driveHourlyCheckin .hourly-count{align-self:center;text-align:end;font-size:.94rem;line-height:1.2;letter-spacing:-.015em;font-weight:760;font-variant-numeric:tabular-nums;}
+#driveHourlyCheckin .hourly-comparison,#driveHourlyCheckin .hourly-eta{grid-column:1/-1;margin:0;line-height:1.27;overflow-wrap:anywhere;}
+#driveHourlyCheckin .hourly-comparison{font-size:.84rem;}
+#driveHourlyCheckin .hourly-eta{font-size:.75rem;color:var(--muted);font-weight:600;}
+#driveView #driveHourlyCheckin[hidden]{display:none;}
+#driveView>#driveHourlyCheckin{order:initial;}
+@media(max-width:349px){#driveView #driveHourlyCheckin{grid-template-columns:minmax(0,1fr);}#driveHourlyCheckin .hourly-count{text-align:start;}}

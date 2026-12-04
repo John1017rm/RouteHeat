@@ -1,5 +1,13 @@
 # RouteHeat changelog
 
+## 11.1.2 — Hourly check-ins, sound and delivery timing
+
+- Added a nonblocking, clock-hour check-in to Drive, with comparable local-time stop counts and a supported finish forecast. The most recent check-in is available without interaction.
+- Unified tone playback so interrupted stop and tote sounds can recover on foreground return or a normal parked tap. Stale cues are discarded. A Settings sound check renews the connection without recording a delivery.
+- Separated stationary-van evidence from delivery-supported time on the clock and chart. Stops, packages, auto-completion and saved layouts retain their existing meaning.
+- Reused the visible History summaries when selecting a calendar day instead of reading the archive twice and recalculating every route.
+- No new GPS subscription, backend changes, Android upload or mid-route update requirement.
+
 ## 11.1.1 — Speed and reliability
 
 - Prioritize bottom-tab selection; defer hidden or secondary panels, history archive creation and initial Live map work. Reclaim the offscreen Atlas hotspot canvas while preserving map filters and position.
