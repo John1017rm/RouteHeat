@@ -33,7 +33,7 @@
     command:makeLayout('command','Command 9','Progress, package dial, corner locations and nine compact readings.','bottom','large',['stops','packages','remaining','time','last','goal','finish','projections','distance']),
     custom:makeLayout('custom','Custom','Choose your dial position, size and information cards.','right','medium',[...core])
   });
-  const defaults = Object.freeze({version:1,layout:'balanced',position:'right',size:'medium',dial:'arc',progress:'ribbon',showProgress:true,ribbonLook:'gradient',ribbonPalette:'pace',ribbonGlow:true,ribbonFields:Object.freeze(['pace','remaining']),countPackages:false,stopEntryMode:'instant',packagePosition:'dial',multiLayout:'dock',cornerSize:'regular',cardColumns:'auto',totePosition:'dock',toteStyle:'detailed',routeControlsPosition:'dock',routeControlsStyle:'split',toteSound:'bloom',screenMode:'scroll',routeBars:'expanded',cards:Object.freeze([...core])});
+  const defaults = Object.freeze({version:1,layout:'balanced',position:'right',size:'medium',dial:'arc',progress:'ribbon',showProgress:true,ribbonLook:'gradient',ribbonPalette:'pace',ribbonGlow:true,ribbonFields:Object.freeze(['pace','remaining','percent']),ribbonReadoutVersion:2,countPackages:false,stopEntryMode:'instant',packagePosition:'dial',multiLayout:'dock',cornerSize:'regular',cardColumns:'auto',totePosition:'dock',toteStyle:'detailed',routeControlsPosition:'dock',routeControlsStyle:'split',toteSound:'bloom',screenMode:'scroll',routeBars:'expanded',cards:Object.freeze([...core])});
   const positions = Object.freeze(['right','left','bottom','top']);
   const sizes = Object.freeze(['small','medium','large','xl']);
   const dials = Object.freeze(['arc','orbit','panel','motor','rail','flight']);
@@ -62,6 +62,9 @@
     const requested=value('layout'),layout=typeof requested==='string'&&owns(layouts,requested)?requested:defaults.layout,seed=layouts[layout];
     const selected=value('cards'),requestedFields=value('ribbonFields');
     const details=Array.isArray(requestedFields)?new Set(requestedFields.slice(0,64)):new Set(defaults.ribbonFields);
+    // 11.1.3's stock compact selection had no percentage. Migrate only that
+    // signature; keep a personalized list (including no extras) and later opt-outs.
+    if(value('ribbonReadoutVersion')!==2&&details.size===2&&details.has('pace')&&details.has('remaining'))details.add('percent');
     const result={
       version:1,layout,
       position:positions.includes(value('position'))?value('position'):seed.position,
@@ -74,6 +77,7 @@
       ribbonPalette:ribbonPalettes.includes(value('ribbonPalette'))?value('ribbonPalette'):defaults.ribbonPalette,
       ribbonGlow:typeof value('ribbonGlow')==='boolean'?value('ribbonGlow'):defaults.ribbonGlow,
       ribbonFields:ribbonFields.filter(id=>details.has(id)),
+      ribbonReadoutVersion:2,
       countPackages:typeof value('countPackages')==='boolean'?value('countPackages'):layout==='parcels',
       stopEntryMode:value('stopEntryMode')==='prepare'?'prepare':'instant',
       cardColumns:value('cardColumns')==='three'?'three':'auto',

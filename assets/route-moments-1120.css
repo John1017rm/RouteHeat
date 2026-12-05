@@ -1,0 +1,31 @@
+/* This is a new row in the sticky header, not a sheet over the instrument.
+   The existing Drive viewport measurement reserves the actual header height. */
+#routeHeatHeader.route-moment-host{
+  position:sticky;top:0;z-index:1000;flex-wrap:wrap;height:auto;align-content:center;
+  padding-top:max(.35rem,env(safe-area-inset-top));padding-bottom:.32rem;row-gap:.3rem;
+}
+#driveCompactBar.route-moment-host{padding-bottom:.32rem;row-gap:.24rem;}
+html.rh-moment-in-flow,html.rh-moment-in-flow body{overflow-anchor:none;}
+html[data-rh-moment="hour"] #driveHourlyCheckin{display:none!important;}
+#routeMomentHud[data-in-flow="true"]{position:relative;grid-column:1/-1;width:100%;margin-block:.25rem;}
+#routeMomentHud{
+  --moment-bg:#13292a;--moment-ink:#effbf5;--moment-sub:#c4d8d1;--moment-a:#78edc1;--moment-b:#6fbded;
+  flex:1 0 100%;grid-column:1/-1;align-self:stretch;min-width:0;display:flex;align-items:center;gap:.72rem;pointer-events:none;
+  position:relative;overflow:hidden;border-radius:12px;text-align:start;padding:.52rem .8rem;
+  color:var(--moment-ink);background:linear-gradient(108deg,color-mix(in srgb,var(--moment-a) 13%,var(--moment-bg)),var(--moment-bg) 70%);
+  border:1px solid color-mix(in srgb,var(--moment-a) 40%,var(--moment-bg));box-sizing:border-box;
+  font:500 .81rem/1.18 system-ui,sans-serif;letter-spacing:normal;text-transform:none;
+}
+#routeMomentHud[data-kind="hour"]{--moment-a:#90dafa;--moment-b:#aeabff;}
+#routeMomentHud[data-kind="streak"]{--moment-a:#ffd08a;--moment-b:#e89bd4;}
+html:is([data-theme="light"],[data-theme="sunlight"]) #routeMomentHud{--moment-bg:#f3f8ee;--moment-ink:#103533;--moment-sub:#334e48;--moment-a:#318363;--moment-b:#5d94bd;}
+html:is([data-theme="light"],[data-theme="sunlight"]) #routeMomentHud[data-kind="hour"]{--moment-a:#407ca3;--moment-b:#7670bf;}
+html:is([data-theme="light"],[data-theme="sunlight"]) #routeMomentHud[data-kind="streak"]{--moment-a:#a16624;--moment-b:#987197;}
+#routeMomentHud .moment-seal{flex:0 0 auto;display:grid;place-items:center;width:2.8rem;height:2.8rem;border:2px solid var(--moment-a);border-radius:50%;
+ font-weight:820;font-size:1.02rem;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 10px color-mix(in srgb,var(--moment-b) 24%,transparent),0 0 7px color-mix(in srgb,var(--moment-a) 23%,transparent);}
+#routeMomentHud .moment-copy{display:grid;min-width:0;gap:.12rem;}
+#routeMomentHud .moment-caption{font-size:.66rem;letter-spacing:.085em;font-weight:750;color:var(--moment-sub);}
+#routeMomentHud .moment-title{color:var(--moment-ink);font-size:1.04rem;line-height:1.1;}
+#routeMomentHud :is(.moment-detail,.moment-forecast){color:var(--moment-sub);overflow-wrap:anywhere;}
+#routeMomentHud .moment-forecast{font-weight:700;}
+@media (prefers-reduced-motion:no-preference){#routeMomentHud{animation:rh-moment-reveal .18s ease-out;}@keyframes rh-moment-reveal{from{opacity:.65}to{opacity:1}}}

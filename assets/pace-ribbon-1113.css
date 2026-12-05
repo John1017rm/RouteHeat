@@ -43,6 +43,8 @@ html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon[data-ribbo
 }
 .rh-pace-ribbon .ribbon-label{color:inherit;font:650 .8125rem/1.15 system-ui,-apple-system,sans-serif;}
 .rh-pace-ribbon .ribbon-mark{font:700 .8125rem/1 system-ui,sans-serif;}
+.rh-pace-ribbon .ribbon-field[data-ribbon-field="percent"]{font-weight:760;color:var(--ribbon-ink);font-variant-numeric:tabular-nums;}
+#applySettingsUpdate[hidden]{display:none;}
 .rh-pace-ribbon .ribbon-track{height:.29rem;min-height:4px;position:relative;border-radius:1rem;margin-top:.34rem;background:var(--ribbon-track);}
 .rh-pace-ribbon .ribbon-fill{display:block;height:100%;max-width:100%;border-radius:inherit;background:linear-gradient(90deg,var(--ribbon-a),var(--ribbon-b));}
 .rh-pace-ribbon[data-ribbon-look="solid"] .ribbon-fill{background:var(--ribbon-b);}

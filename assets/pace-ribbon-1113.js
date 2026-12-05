@@ -44,7 +44,7 @@
     const d={host,el,stops,fill,refs,visible:[],prefsKey:'',reading:null,totals:null,a11y:'',fraction:null};nodes.set(host,d);return d;
   }
   function prefs(d,a){
-    const chosen=Array.isArray(a.ribbonFields)?a.ribbonFields:['pace','remaining'];
+    const chosen=Array.isArray(a.ribbonFields)?a.ribbonFields:['pace','remaining','percent'];
     const look=['gradient','splits','solid'].includes(a.ribbonLook)?a.ribbonLook:'gradient',
       palette=['pace','aurora','ember'].includes(a.ribbonPalette)?a.ribbonPalette:'pace',glow=a.ribbonGlow!==false;
     const key=[look,palette,glow,...chosen].join('|');if(key===d.prefsKey)return;

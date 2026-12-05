@@ -1,4 +1,20 @@
-# RouteHeat 11.1.3 • Pace Ribbon checks
+# RouteHeat 11.2.0 • Hands-free Drive & Route Moments
+
+**Local release candidate for a parked phone trial.** Source: current public main `3ad8cc15ca52abe5d0f5c14a3c0c5a9e159c39f7`. The live site's HTML and worker both identified 11.1.3; all 74 URLs in that worker's precache manifest were fetched successfully. That verifies the published site, not the worker or disk state on a particular iPhone. Nothing was pushed to GitHub or a store.
+
+| Check | Result / scope |
+| --- | --- |
+| Basic vs Pro | Tested fresh choice, remembered mode, start, pause/resume, cancel/finish, recovery, History recap, deep links and existing Pro layouts. Choosing a mode alone did not request GPS or create a route. Unknown Basic goals/packages stayed unknown after finish and reload. |
+| Automatic stop counting | 15 deterministic/browser checks, including a 203-stop route with 6,000 fixes. A continuous 60-second dwell followed by departure added one stop at the parked anchor. Short waits, start-of-shift loading, duplicate callbacks, gaps, bad accuracy, pauses and reloads did not create stops. Full mode's Auto/Prepare preferences were unchanged. |
+| Route Moments | Tested visible 25% notification, quarter milestones, consecutive multi-stop streaks, nonconsecutive shift totals and prior verified-route records, same-hour update, scrolled Drive, held pointer, reload and late return. Cards required no dismissal, did not intercept events or cover the delivery controls in the tested views. A 100% card did not finish the route. |
+| Work done | In a 203-stop/6,000-fix synthetic shift, on 30 foreground ticks Basic avoided all three full Drive/forecast repaints and all 12 stop/location scans present on Full. Busiest-hour results matched 163 reference cases; a dense 203-stop fixture used 1,014 timestamp reads instead of 41,007. In six alternating History month selections over five routes/12,000 fixes, median synchronous work was about 8 ms vs 27 ms in 11.1.3, with identical dates. These are Windows Chromium/model results, not iPhone latency or battery claims. |
+| Percentage | The stock prior ribbon showed 85% for 187/220. A specifically customized empty list and a new opt-out stayed off. Known completion, partial, unknown and over-plan remain distinct; missing goals are not 100%. |
+| Integrity | 17 same-origin update/offline/parked rollback checks per baseline (11.1.2 and 11.1.3). A 203-stop/6,000-point route with a rescue, known gap and saved preferences survived. An interrupted finish produced precisely one 204-stop history entry with baseline geometry. Original controls and 216 dial geometries were checked. |
+| Version diagnosis | Compared same-version, newer published version during a route, and network failure. An active route did not reload or change. A genuine service-worker test served stale index HTML, then in a separate test stale app JS. Both installations were rejected while 11.1.3 still worked offline-capably; a complete retry reached the waiting state without deleting local data. |
+
+**Remaining field test:** use the Home Screen installation while parked for setup. Compare the Basic count with a few known deliveries and one long traffic light; note whether the phone stayed foregrounded and whether GPS was strong. A stationary vehicle is not proof of delivery, and iOS can suspend a web app in the background. For Pro, verify the next top-of-hour event with Route Moments on. No physical iOS, GPS road test or production Supabase sync was performed for this release.
+
+## Previous release: 11.1.3
 
 **Local GitHub Pages candidate, not a physical-device certification.** Mobile touch Chromium on Windows, synthetic shifts only. No external deployment, production route edits, Android or backend changes.
 

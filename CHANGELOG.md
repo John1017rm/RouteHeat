@@ -1,5 +1,13 @@
 # RouteHeat changelog
 
+## 11.2.0 — Hands-free Drive & Route Moments
+
+- Added a reversible Basic/Pro experience choice. Basic uses a foreground GPS standstill of at least a minute and confirmed departure to count estimated stops, with no package inputs or stop plan.
+- Restored no-scroll hourly heads-ups, quarter-plan milestones and verified multi-stop streaks and personal-best shift multi-stop totals in Drive. A full plan is not an automatic route finish.
+- The stock Pace Ribbon includes percent complete. Custom readings remain selectable.
+- Added an on-demand installed/published version comparison and a service-worker install guard for partially uploaded releases.
+- Reduced repeated busiest-hour scans and calendar month navigation work. No additional location watcher, fleet telemetry or backend migration.
+
 ## 11.1.3 — Pace Ribbon
 
 - Added a compact option above the Drive dial. The fill represents stop-plan completion, while the delivery pace label compares stops per active hour with the driver's route goal.
