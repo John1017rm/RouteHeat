@@ -2,10 +2,16 @@
 (() => {
   'use strict';
   const key='routeheat.driveExperience.v1',id=s=>document.getElementById(s);
-  let choice=null,mode='pro',api,booted=false,returnFocus=null,lastArc=null;
+  let choice=null,mode='pro',api,booted=false,returnFocus=null,lastArc=null,basicActionRoute=null;
   try{const s=localStorage.getItem(key);if(s==='basic'||s==='pro')choice=mode=s;}catch{}
   const effective=r=>r?(r.driveExperience==='basic'?'basic':'pro'):mode;
   const set=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value;};
+  function basicActions(open,refocus=false){
+    const group=id('basicActions'),toggle=id('basicActionsToggle'),value=String(open);
+    if(group.dataset.expanded!==value)group.dataset.expanded=value;
+    if(toggle.getAttribute('aria-expanded')!==value)toggle.setAttribute('aria-expanded',value);
+    if(refocus&&!group.hidden)toggle.focus({preventScroll:true});
+  }
   const clock=ms=>{const n=Math.floor(Math.max(0,ms||0)/1000);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};
   function goDrive(){document.querySelector('.nav-item[data-view="driveView"]')?.click();}
   function render(r,elapsed=0,dwell=null){
@@ -29,6 +35,7 @@
     set(id('basicStatus'),!active?'READY':r.pausedAt?'PAUSED':'GPS AUTO');
     if(id('startBasicRoute').hidden!==active)id('startBasicRoute').hidden=active;
     if(id('basicActions').hidden===active)id('basicActions').hidden=!active;
+    if(basicActionRoute!==(r?.id||null)){basicActionRoute=r?.id||null;basicActions(false);}
     set(id('pauseBasicRoute'),r?.pausedAt?'Resume':'Pause');
     if(id('basicFirstNote').hidden!==active)id('basicFirstNote').hidden=active;
   }
@@ -38,7 +45,7 @@
     mode=next;choice=remember?next:null;
     try{if(remember)localStorage.setItem(key,next);else localStorage.removeItem(key);}catch{}
     id('experienceChoice').close();if(next==='basic')goDrive();else api.primeIdlePro();api.paint();
-    requestAnimationFrame(()=>{const el=next==='basic'?id('startBasicRoute'):returnFocus?.isConnected&&returnFocus.getClientRects().length?returnFocus:document.querySelector('.nav-item.active');el?.focus({preventScroll:true});});
+    requestAnimationFrame(()=>{const focus=()=>{const el=next==='basic'?id('startBasicRoute'):returnFocus?.isConnected&&returnFocus.getClientRects().length?returnFocus:document.querySelector('.nav-item.active');if(el?.getClientRects().length&&!document.querySelector('.modal.open,dialog[open]')&&(next!=='basic'||id('driveView').classList.contains('active')))el.focus({preventScroll:true});};if(next==='basic'&&id('driveView').classList.contains('nav-entering'))requestAnimationFrame(focus);else focus();});
   }
   function open(){
     if(!api||api.busy())return;
@@ -59,7 +66,10 @@
     id('experienceChoice').addEventListener('cancel',e=>{e.preventDefault();select('pro');});
     id('chooseExperience').addEventListener('click',()=>{if(api.busy())return;api.closeSettings();open();});
     id('startBasicRoute').addEventListener('click',()=>{if(effective(null)==='basic'&&!api.busy())api.start();});
-    id('pauseBasicRoute').addEventListener('click',api.pause);id('finishBasicRoute').addEventListener('click',api.finish);
+    id('basicActionsToggle').addEventListener('click',()=>basicActions(id('basicActions').dataset.expanded!=='true'));
+    id('basicActions').addEventListener('keydown',e=>{if(e.key==='Escape'&&id('basicActions').dataset.expanded==='true'){basicActions(false,true);e.stopPropagation();}});
+    id('pauseBasicRoute').addEventListener('click',()=>{api.pause();basicActions(false,true);});
+    id('finishBasicRoute').addEventListener('click',()=>{api.finish();basicActions(false);});
     id('closeBasicRecap').addEventListener('click',()=>id('basicRecap').close());
     id('basicRecapHistory').addEventListener('click',()=>{id('basicRecap').close();document.querySelector('.nav-item[data-view="historyView"]')?.click();});
   }

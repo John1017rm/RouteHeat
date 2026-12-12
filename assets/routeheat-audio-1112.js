@@ -195,7 +195,7 @@
     // A captured trusted event in the *current* uninterrupted epoch carries
     // intent. Do not promote an automatic GPS callback on an unrelated timer.
     const recentInput=()=>gestureEpoch===epoch && now()-lastGesture>=0 && now()-lastGesture<200;
-    const dispatching=()=>recentInput() && lastInput?.eventPhase>0;
+    const dispatching=()=>gestureEpoch===epoch && lastInput?.eventPhase>0;
     function trusted(e){
       if(!e||e.isTrusted!==true||doc.hidden||doc.visibilityState==='hidden')return false;
       if(!['click','pointerup','touchend','keydown','mousedown'].includes(e.type))return false;
@@ -205,6 +205,11 @@
     function gesture(e){
       if(!trusted(e))return false;
       blurred=false;away=false;gestureEpoch=epoch;lastGesture=now();lastInput=e;clearRetry();
+      // Starting a native audio graph inside pointerup delays the browser's
+      // subsequent click. Don't pay that cost for the first idle menu/tab.
+      // Preserve the trusted event: a start/resume or explicit sound preview
+      // can still call warm()/play()/repair() in this very same event.
+      if(!ctx && options.warmOnGesture && !options.warmOnGesture())return false;
       return recover(true);
     }
     function repair(e){

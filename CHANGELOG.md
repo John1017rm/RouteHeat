@@ -1,5 +1,16 @@
 # RouteHeat changelog
 
+## 11.2.1 — Faster taps and safer route recovery
+
+- Bottom navigation gives an immediate destination cue while heavier history and atlas content prepares. Only build secondary History summaries when needed.
+- Open Settings without restyling Drive or scanning historic weather. Load device storage and deletion details when their sections appear; keep normal keyboard and touch activation.
+- Do not start Web Audio on a silent navigation tap. Route start, recovery, stop/tote feedback and the sound test retain their audio paths.
+- Reuse unchanged GPS packing at checkpoints, avoid unnecessary cloud queue reads, and skip hidden ghost/duplicate Drive readings. Keep verified saves, retry behavior and the existing dial geometry.
+- Verify route ownership on recovery. A displaced writer cannot overwrite a newer draft during delayed saves; discard requires a separate confirmation.
+- Avoid reading the whole ring of GPS checkpoints into memory just to prune it. Keep the richest compatible geometry and explicit stop reductions during recovery.
+- Compact, collapsible route controls keep Resume accessible on break. Location keys use an ice-blue palette with a checked selected state. No rearrangement of location or package buttons.
+- Matching Android closed-test build: 11.2.1 (48). No remote database or permission changes, new tracking or external publishing.
+
 ## 11.2.0 — Hands-free Drive & Route Moments
 
 - Added a reversible Basic/Pro experience choice. Basic uses a foreground GPS standstill of at least a minute and confirmed departure to count estimated stops, with no package inputs or stop plan.

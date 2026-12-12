@@ -1,4 +1,4 @@
-const CACHE = 'routeheat-v1120-r1';
+const CACHE = 'routeheat-v1121-r1';
 const APP = [
   "./index.html",
   "./privacy.html",
@@ -34,14 +34,14 @@ const APP = [
   "./assets/route-delays.js?v=11.1.2-r1",
   "./assets/routeheat-packages.js?v=10.2.0-r2",
   "./assets/routeheat-package-insights.js?v=10.2.0-r2",
-  "./assets/routeheat-customize.js?v=11.2.0-r1",
+  "./assets/routeheat-customize.js?v=11.2.1-r1",
   "./assets/routeheat-day-summary.js?v=10.2.0-r2",
   "./assets/routeheat-atlas-focus.js?v=10.2.0-r2",
   "./assets/routeheat-timeline.js?v=10.2.0-r2",
   "./assets/routeheat-projections.js?v=10.2.0-r2",
   "./assets/routeheat-drive-grid.js?v=10.2.0-r2",
   "./assets/routeheat-drive-viewport.js?v=10.2.0-r2",
-  "./assets/routeheat-drive-controls.js?v=10.2.0-r2",
+  "./assets/routeheat-drive-controls.js?v=11.2.1-r1",
   "./assets/routeheat-tote-sound.js?v=10.2.0-r2",
   "./assets/drive-1020.css?v=10.2.1-r1",
   "./assets/routeheat-drive-1020.js?v=11.1.2-r1",
@@ -49,32 +49,32 @@ const APP = [
   "./assets/shift-receipt-1100.css?v=11.0.0-r1",
   "./assets/routeheat-action-1100.js?v=11.0.0-r1",
   "./assets/shift-receipt-1100.js?v=11.0.0-r1",
-  "./assets/drive-craft-1110.css?v=11.1.0-r1",
+  "./assets/drive-craft-1110.css?v=11.2.1-r1",
   "./assets/drive-info-1110.css?v=11.1.0-r1",
   "./assets/routeheat-layout-library-1110.css?v=11.1.0-r1",
   "./assets/routeheat-layout-library-1110.js?v=11.1.0-r1",
-  "./assets/routeheat-nav-1111.css?v=11.1.1-r1",
+  "./assets/routeheat-nav-1111.css?v=11.2.1-r1",
   "./assets/pace-instrument-1111.css?v=11.1.1-r1",
   "./assets/routeheat-stop-times-1111.css?v=11.1.1-r1",
   "./assets/launch-1111.css?v=11.1.1-r1",
-  "./assets/launch-1111.js?v=11.2.0-r1",
+  "./assets/launch-1111.js?v=11.2.1-r1",
   "./assets/routeheat-stop-times-1111.js?v=11.1.2-r1",
   "./assets/vendor/supabase-2.112.3/supabase.js",
   "./assets/audio-settings-1112.css?v=11.1.2-r1",
-  "./assets/routeheat-audio-1112.js?v=11.1.2-r1",
+  "./assets/routeheat-audio-1112.js?v=11.2.1-r1",
   "./assets/routeheat-hourly-1112.js?v=11.1.2-r1",
   "./assets/pace-ribbon-1113.js?v=11.2.0-r1",
   "./assets/basic-detection-1120.js?v=11.2.0-r1",
-  "./assets/basic-drive-1120.js?v=11.2.0-r1",
+  "./assets/basic-drive-1120.js?v=11.2.1-r1",
   "./assets/route-moments-1120.js?v=11.2.0-r1",
-  "./assets/release-check-1120.js?v=11.2.0-r1",
+  "./assets/release-check-1120.js?v=11.2.1-r1",
   "./assets/routeheat-hourly-1112.css?v=11.1.2-r1",
   "./assets/pace-ribbon-1113.css?v=11.2.0-r1",
   "./assets/basic-drive-1120.css?v=11.2.0-r1",
   "./assets/route-moments-1120.css?v=11.2.0-r1",
-  "./assets/app.js?v=11.2.0-r1",
+  "./assets/app.js?v=11.2.1-r1",
   "./assets/cloud.js?v=10.2.0-r2",
-  "./assets/routeheat-storage.js?v=11.1.1-r1",
+  "./assets/routeheat-storage.js?v=11.2.1-r1",
   "./assets/vendor/leaflet/images/layers.png",
   "./assets/vendor/leaflet/images/layers-2x.png",
   "./assets/vendor/leaflet/images/marker-icon.png",
@@ -87,7 +87,7 @@ async function precacheAndVerify(cache,paths) {
   // Dashboards can see mixed files during a multi-commit upload or CDN rollover.
   // Never promote a new worker with an old home screen or app bundle.
   if(paths.length)await cache.addAll(paths.map(p=>new Request(new URL(p,self.location.href),{cache:'reload'})));
-  for(const [path,expected] of [['./index.html','<meta name="routeheat-release" content="11.2.0">'],['./assets/app.js?v=11.2.0-r1','/* RouteHeat web build 11.2.0 */']]){
+  for(const [path,expected] of [['./index.html','<meta name="routeheat-release" content="11.2.1">'],['./assets/app.js?v=11.2.1-r1','/* RouteHeat web build 11.2.1 */']]){
     const response=await cache.match(path),reader=response?.body?.getReader();
     if(!reader)throw Error('No verified RouteHeat shell: '+path);
     const decoder=new TextDecoder();let prefix='';
@@ -97,7 +97,7 @@ async function precacheAndVerify(cache,paths) {
   }
 }
 async function prepareShell() {
-  const next=await caches.open(CACHE),priorName='routeheat-v1113-r1';
+  const next=await caches.open(CACHE),priorName='routeheat-v1120-r1';
   // Only trust an exact *versioned URL* in this app's previous complete
   // shell. Never reuse HTML, manifest, unversioned icons, or newer code by name.
   if(!(await caches.has(priorName))){await precacheAndVerify(next,APP);return;}
@@ -117,6 +117,18 @@ async function prepareShell() {
 self.addEventListener('install', event => {event.waitUntil(prepareShell());});
 
 self.addEventListener('message', event => {
+  // A browser-assigned client ID identifies a document, unlike sessionStorage
+  // (duplicating a tab can clone that). No route data or network traffic.
+  if(event.data?.type==='RH_WRITER_CLIENT'&&event.source?.type==='window'&&event.ports[0]){
+    const source=event.source,scope=self.registration.scope;
+    if(!source.url.startsWith(scope))return;
+    event.waitUntil((async()=>{
+      const prior=event.data.prior;
+      const client=typeof prior==='string'&&prior?await self.clients.get(prior):null;
+      event.ports[0].postMessage({self:source.id,priorPresent:!!client});
+    })());
+    return;
+  }
   // Old shells flush on a short timeout, even during a shift. Do not honor
   // their unguarded messages. Closing every window still promotes normally.
   if (event.data?.type !== 'SKIP_WAITING' || event.data?.betweenRoutes !== true) return;

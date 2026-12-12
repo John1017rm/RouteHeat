@@ -6,11 +6,11 @@
   --inst-base:#10191c; --inst-lit:#283a3c; --inst-mid:#152426; --inst-rim:#57706f;
   --inst-ink:#f2fff9; --inst-secondary:#bfdbd3; --inst-cap:#283d3e; --inst-cap-dark:#162829;
   --inst-key-ink:#effdf8; --inst-key-edge:#4d7771; --inst-key-shoe:#071311;
-  --inst-brass-top:#403a30; --inst-brass-bottom:#302a23; --inst-brass-ink:#ffd698;
-  --inst-brass-edge:#836847; --inst-brass-shoe:#201a14;
+  --loc-face:#283950; --loc-base:#172437; --loc-ink:#e3f4ff;
+  --loc-edge:#728ba7; --loc-shoe:#101c2c;
   --inst-status:var(--drive-edge-color,var(--accent)); --inst-highlight:#ffffff35;
   --inst-shadow:#0006; --inst-mark:#a0b5ad;
-  --location-lamp:#ffae4a33; --package-lamp:#62e2b52e;
+  --location-lamp:#75b3ff30; --package-lamp:#62e2b52e;
 }
 html[data-theme=dark] #driveView {--inst-cap:color-mix(in srgb,var(--accent) 18%,#283b3c);--inst-cap-dark:#18312f;}
 html[data-app-theme]:not([data-app-theme=default]) #driveView {--inst-key-edge:color-mix(in srgb,var(--accent) 36%,#45615c);}
@@ -18,10 +18,10 @@ html:is([data-theme=sunlight],[data-theme=light]) #driveView {
   --inst-base:#f6f4e9; --inst-lit:#fffef7; --inst-mid:#f3f1e4; --inst-rim:#82948d;
   --inst-ink:#102e2b; --inst-secondary:#35594f; --inst-cap:#26645a; --inst-cap-dark:#154e46;
   --inst-key-ink:#fffdf3; --inst-key-edge:#37665c; --inst-key-shoe:#133e35;
-  --inst-brass-top:#fff9e9; --inst-brass-bottom:#ecd9b3; --inst-brass-ink:#553717;
-  --inst-brass-edge:#a08763; --inst-brass-shoe:#a58a64; --inst-highlight:#fffffff0;
+  --loc-face:#f4f9ff; --loc-base:#dbe8fa; --loc-ink:#1a375d;
+  --loc-edge:#7487a3; --loc-shoe:#939fb7; --inst-highlight:#fffffff0;
   --inst-shadow:#183c342d; --inst-mark:#637c6f;
-  --location-lamp:#dc9d4535; --package-lamp:#348e7526;
+  --location-lamp:#407dd32b; --package-lamp:#348e7526;
 }
 /* Pace belongs on the instrument, never on a rectangular phone frame.
    This decorative element has no input semantics; focus rings are separate. */
@@ -127,23 +127,25 @@ html[data-theme] #driveView[data-package-placement=dial][data-drive-dial=panel] 
 @media (min-width:350px) and (min-height:700px) and (max-height:810px) and (orientation:portrait) {
   html[data-theme] #driveView[data-screen-mode=steady][data-card-columns=three][data-package-placement=dial][data-drive-size=large] {--drive-dial-size:272px;}
 }
-/* Independent square-footprint location keys: warm brass caps instead of
-   badges floating inside oversized outlines. Caret/keyboard outline outside. */
+/* Ice-blue instrument keys distinguish locations from the teal package keys.
+   Checked state adds a checkmark and inset rim, not just a color change. */
 html[data-theme] #driveView #autoMultiArm .auto-multi-count:not(:disabled) {
-  color:var(--inst-brass-ink);border:1px solid var(--inst-brass-edge);
-  background:linear-gradient(160deg,var(--inst-brass-top),var(--inst-brass-bottom));
-  box-shadow:inset 0 1px 0 var(--inst-highlight),inset 0 -2px 0 color-mix(in srgb,var(--inst-brass-edge) 38%,transparent),
-    0 3px 0 var(--inst-brass-shoe),0 5px 10px var(--inst-shadow),0 0 13px var(--location-lamp);
+  color:var(--loc-ink);border:1px solid var(--loc-edge);
+  background:linear-gradient(158deg,var(--loc-face),var(--loc-base));
+  box-shadow:inset 0 1px 0 var(--inst-highlight),inset 0 -2px 0 color-mix(in srgb,var(--loc-edge) 38%,transparent),
+    0 3px 0 var(--loc-shoe),0 5px 10px var(--inst-shadow),0 0 13px var(--location-lamp);
 }
 html[data-theme] #driveView #autoMultiArm .auto-multi-count:not(:disabled) :is(b,small) { color:inherit;text-shadow:none; }
 html[data-theme] #driveView #autoMultiArm .auto-multi-count small {font-weight:750;letter-spacing:.12em;}
 html[data-theme] #driveView #autoMultiArm .auto-multi-count:not(:disabled):is(.selected,[aria-pressed=true]) {
-  color:#fff6dd;border-color:#986a30;background:linear-gradient(165deg,#755329,#56391e);
-  box-shadow:inset 0 2px 5px #33241870,inset 0 0 0 2px #ffe3a75c,0 1px 0 #41311b,0 0 12px #dba15755;
+  color:#fff;border-color:#759fd0;background:linear-gradient(165deg,#30578b,#233c66);
+  box-shadow:inset 0 2px 5px #12254466,inset 0 0 0 2px #c8e3ff80,0 1px 0 #172a46,0 0 12px #75aeff50;
 }
 html[data-theme] #driveView #autoMultiArm .auto-multi-count.selected::after {
-  color:#412b13;background:#ffdda0;border:1px solid #92632a;box-shadow:0 1px 3px #2f211633;
+  color:#172c48;background:#e0f2ff;border:1px solid #839fbb;box-shadow:0 1px 3px #142e4433;
 }
+html[data-theme] #driveView #autoMultiArmStatus.armed {color:var(--loc-ink);border-color:var(--loc-edge);background:var(--loc-base);}
+html[data-theme] #driveView #autoMultiArm .auto-multi-count:focus-visible {outline:3px solid var(--loc-ink);outline-offset:2px;}
 html[data-theme] #driveView #drivePackageComposer .package-quick button:not(:disabled),
 html[data-theme] #driveView #preparedStopFinish:not(:disabled) {
   color:var(--inst-key-ink);border:1px solid var(--inst-key-edge);
@@ -229,3 +231,39 @@ html[data-theme] #driveView #driveStopBtn.stop-recorded:not([data-rh-press=down]
   html[data-theme] #driveView #drivePackageComposer button[aria-pressed=true],html[data-theme] #driveView #autoMultiArm button[aria-pressed=true] {outline:3px double Highlight;}
   html[data-theme] #driveView :is(#driveStopBtn,#autoMultiArm button,#drivePackageComposer button)[data-rh-press=down] {outline:3px solid Highlight;}
 }
+
+/* Route drawer: a small visible handle inside a full-sized native target.
+   Open rows participate in layout; they never float over the delivery dial. */
+#driveView #driveRouteControls[hidden],#driveView #basicActions[hidden] {display:none!important;}
+#driveView #driveRouteControls #driveActionsToggle,#driveView #basicActions #basicActionsToggle {
+  flex:none;display:inline-grid;place-items:center;min-width:44px;min-height:44px;width:auto;max-width:100%;
+  padding:0 2px;background:transparent;border:0;box-shadow:none;color:var(--inst-secondary);
+  font:700 .75rem/1.15 system-ui,sans-serif;touch-action:manipulation;justify-self:end;align-self:center;
+}
+#driveView .route-fold-face {display:inline-flex;align-items:center;justify-content:center;gap:.4em;min-block-size:26px;
+  padding:2px .68em;border:1px solid var(--loc-edge);border-radius:999px;background:var(--inst-mid);}
+#driveView .route-fold-face i {display:block;width:.48em;height:.48em;border:solid currentColor;border-width:1.75px 1.75px 0 0;transform:translateY(.12em) rotate(-45deg);}
+#driveView .route-fold[aria-expanded=true] i {transform:translateY(-.12em) rotate(135deg);}
+#driveView .route-fold:active .route-fold-face {transform:translateY(1px);background:var(--inst-lit);}
+#driveView .route-fold:focus-visible {outline:2px solid currentColor;outline-offset:-2px;border-radius:12px;}
+#driveView #basicActions {justify-content:flex-end;align-items:center;gap:.4rem;}
+#driveView #basicActions .route-fold {order:3;}
+#driveView #basicActions[data-expanded=false] #finishBasicRoute,
+#driveView #basicDriveView:not([data-state=paused]) #basicActions[data-expanded=false] #pauseBasicRoute,
+#driveView #driveRouteControls[data-expanded=false] :is(#drivePauseBtn,#driveFinishBtn) {display:none;}
+#driveView #driveRouteControls[data-paused=true][data-expanded=false] #drivePauseBtn {display:block;grid-column:1;grid-row:1;}
+#driveView #driveRouteControls[data-expanded=false] {grid-template-columns:auto;justify-content:end;gap:.4rem;}
+#driveView #driveRouteControls[data-expanded=false] #driveActionsToggle {grid-column:1;grid-row:1;}
+#driveView #driveRouteControls[data-paused=true][data-expanded=false] {grid-template-columns:auto auto;grid-column:1/-1;}
+#driveView #driveRouteControls[data-paused=true][data-expanded=false] #driveActionsToggle {grid-column:2;}
+#driveView #driveRouteControls[data-expanded=true] {grid-template-columns:repeat(2,minmax(0,1fr)) auto;grid-column:1/-1;align-items:center;gap:.4rem;}
+#driveView #driveRouteControls[data-expanded=true] #driveActionsToggle {grid-column:3;grid-row:1;}
+#driveView #driveRouteControls[data-expanded=true] #drivePauseBtn {grid-column:1;grid-row:1;}
+#driveView #driveRouteControls[data-expanded=true] #driveFinishBtn {grid-column:2;grid-row:1;}
+#driveView[data-route-controls-style=minimized] #driveRouteControls[data-expanded=true] > :is(#drivePauseBtn,#driveFinishBtn) {
+  display:block;position:static!important;width:100%!important;min-width:44px;min-height:44px;padding:.35rem .5rem;box-shadow:none;
+}
+#driveView[data-route-controls-style=stacked] #driveRouteControls[data-expanded=true] {grid-template-columns:minmax(0,1fr) auto;}
+#driveView[data-route-controls-style=stacked] #driveRouteControls[data-expanded=true] #driveFinishBtn {grid-column:1;grid-row:2;}
+#driveView[data-route-controls-style=stacked] #driveRouteControls[data-expanded=true] #driveActionsToggle {grid-column:2;grid-row:1/span 2;}
+@media(forced-colors:active){#driveView .route-fold-face{border-color:ButtonText;}}

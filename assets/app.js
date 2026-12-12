@@ -1,4 +1,4 @@
-/* RouteHeat web build 11.2.0 */
+/* RouteHeat web build 11.2.1 */
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -38,6 +38,23 @@
   const DURABLE_OBJECT_KEYS = Object.freeze([ACTIVE_ROUTE_STORE,UNDO_STORE,FAMILY_NAMES_STORE,GHOST_SETUP_STORE,AUTO_TRAINING_STORE,PIT_STOPS_STORE,'routeheat.layoutLibrary.v1','routeheat.goals']);
   const TAB_ID = `tab-${Date.now()}-${Math.random().toString(36).slice(2,10)}`;
   const WRITER_TTL_MS = 90000;
+  const WRITER_RECEIPT='routeheat.writer.receipt.v1';
+  let writerClientId='',writerClientPending=null,writerQuiet=false,writerToken='',recoveryBusy=false,recoveryMirror=null,recoveryChecksum=null,readOnlyUntilReload=false;
+  function writerClientInfo(prior=''){
+    const worker=navigator.serviceWorker?.controller;if(!worker||typeof MessageChannel!=='function')return Promise.resolve(null);
+    return new Promise(resolve=>{const ch=new MessageChannel();let done=false;
+      const finish=value=>{if(done)return;done=true;clearTimeout(timer);ch.port1.close();resolve(value);};
+      const timer=setTimeout(()=>finish(null),650);
+      ch.port1.onmessage=e=>finish(typeof e.data?.self==='string'&&typeof e.data?.priorPresent==='boolean'?e.data:null);
+      try{worker.postMessage({type:'RH_WRITER_CLIENT',prior},[ch.port2]);}catch{finish(null);}
+    });
+  }
+  function writeWriterReceipt(lease){try{sessionStorage.setItem(WRITER_RECEIPT,JSON.stringify({routeId:lease.routeId,token:lease.token,tabId:lease.tabId}));}catch{}}
+  function learnWriterClient(){
+    if(writerClientId||writerClientPending||!navigator.serviceWorker?.controller)return;
+    writerClientPending=writerClientInfo().then(result=>{if(result?.self){writerClientId=result.self;const lease=readRouteWriter();if(lease?.tabId===TAB_ID&&lease.token===writerToken)try{localStorage.setItem(WRITER_STORE,JSON.stringify({...lease,clientId:writerClientId}));}catch{}}}).finally(()=>{writerClientPending=null;});
+  }
+  navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(writerToken)learnWriterClient();});
   const HISTORY_SORT_OPTIONS = new Set(['newest','oldest','stops','locations','packages','load','active','distance','fastest','slowest','interval','rescues']);
   const GHOST_DIFFICULTIES = new Set(['adaptive','cruise','standard','expert','personal-best']);
   const GHOST_DIFFICULTY_LABELS = Object.freeze({adaptive:'Adaptive',cruise:'Cruise',standard:'Standard',expert:'Expert','personal-best':'Personal Best'});
@@ -341,10 +358,18 @@
     saved.revision=Math.max(0,Math.round(Number(saved.revision)||0));window.RouteHeatDelays?.normalizeRoute(saved);return saved;
   }
   const parseStoredJson=(raw,fallback=null)=>{try{return raw==null?fallback:JSON.parse(raw);}catch{return fallback;}};
+  function routeLogicalTime(saved){
+    if(!saved||typeof saved!=='object')return 0;let result=0;
+    for(const key of ['updatedAt','restoredAt','deletionIntentAt','draftSavedAt','endedAt','startedAt','revision']){
+      const value=saved[key],n=typeof value==='number'?value:Date.parse(value);
+      if(Number.isFinite(n)&&n>result)result=n;
+    }
+    return result;
+  }
   function durableLogicalClock(values){
     const times=[];
     const add=value=>{const numeric=typeof value==='number'?value:Date.parse(value);if(Number.isFinite(numeric)&&numeric>0)times.push(numeric);};
-    const addRoute=saved=>{if(!saved||typeof saved!=='object')return;['updatedAt','restoredAt','deletionIntentAt','draftSavedAt','endedAt','startedAt'].forEach(key=>add(saved[key]));add(saved.revision);};
+    const addRoute=saved=>add(routeLogicalTime(saved));
     const routeValues=parseStoredJson(values?.[STORE],[]);if(Array.isArray(routeValues))routeValues.forEach(addRoute);
     addRoute(parseStoredJson(values?.[ACTIVE_ROUTE_STORE],null));
     [DELETED_ROUTES_STORE,CLOUD_DELETIONS_STORE,CLOUD_RESTORES_STORE].forEach(key=>{const entries=parseStoredJson(values?.[key],[]);if(Array.isArray(entries))entries.forEach(entry=>{['deletedAt','deleted_at','deletionIntentAt','restoredAt'].forEach(field=>add(entry?.[field]));addRoute(entry?.routeData||entry?.route_data);});});
@@ -359,12 +384,15 @@
     if(retry)retry.hidden=!warning;
     if(title)title.textContent=state==='error'?'Route save needs attention':state==='degraded'?'Device protection limited':state==='recovered'?'Route data recovered':'Protecting route data';
     if(detail)detail.textContent=durableStorageStatus.message||'RouteHeat is protecting this route on your device.';
+    // The protection/error banner above is live everywhere. These details can
+    // include large pending-restore bodies and are only visible in Settings.
+    if(!$('#settingsModal')?.classList.contains('open'))return;
     const saveHealth=$('#settingsSaveHealth'),protection=$('#settingsProtectionHealth');
     if(saveHealth)saveHealth.textContent=state==='saving'?'Saving…':state==='error'?'Save failed':state==='recovered'?'Recovered':saved&&durableStorageStatus.at?`Saved ${timeLabel(durableStorageStatus.at)}`:state==='degraded'?'Limited protection':'Checking…';
     if(protection)protection.textContent=durableStorageStatus.backend==='indexedDB'?'Transactional device journal':warning?'Local save only':'Preparing device journal';
     renderPendingSyncHealth();
   }
-  function renderPendingSyncHealth(){const element=$('#settingsPendingSync');if(!element)return;const deletions=storedArray(CLOUD_DELETIONS_STORE).length,restores=storedArray(CLOUD_RESTORES_STORE).length,areaDeletes=storedArray(DELIVERY_AREA_DELETIONS_STORE).length,snapshotDeletes=storedArray(NEIGHBORHOOD_DELETIONS_STORE).length,snapshotBuilds=storedArray(NEIGHBORHOOD_PENDING_STORE).length,pending=deletions+restores+areaDeletes+snapshotDeletes+snapshotBuilds,cloudText=String($('#cloudText')?.textContent||'').trim();element.textContent=pending?`${pending} cloud change${pending===1?'':'s'} queued`:cloudText||'No cloud changes queued';}
+  function renderPendingSyncHealth(){if(!$('#settingsModal')?.classList.contains('open'))return;const element=$('#settingsPendingSync');if(!element)return;const deletions=storedArray(CLOUD_DELETIONS_STORE).length,restores=storedArray(CLOUD_RESTORES_STORE).length,areaDeletes=storedArray(DELIVERY_AREA_DELETIONS_STORE).length,snapshotDeletes=storedArray(NEIGHBORHOOD_DELETIONS_STORE).length,snapshotBuilds=storedArray(NEIGHBORHOOD_PENDING_STORE).length,pending=deletions+restores+areaDeletes+snapshotDeletes+snapshotBuilds,cloudText=String($('#cloudText')?.textContent||'').trim();element.textContent=pending?`${pending} cloud change${pending===1?'':'s'} queued`:cloudText||'No cloud changes queued';}
   function driveAppearanceStoredRaw(){
     if(durableDriveAppearanceRaw!=null)return durableDriveAppearanceRaw;
     try{return localStorage.getItem(DRIVE_APPEARANCE_STORE);}catch{return null;}
@@ -417,6 +445,7 @@
     window.dispatchEvent(new CustomEvent('routeheat:storage-status',{detail:{...durableStorageStatus,protection:durableStorageStatus.backend==='indexedDB'?'device-journal':'local-only',cloudProtected:false}}));
   }
   let durablePendingOverrides={},durablePendingReasons=[],durablePendingActiveCheckpoint=false;
+  function fullJournalOwner(){const lease=readRouteWriter();return !readOnlyUntilReload&&!writerBlocked&&(!lease||lease.tabId===TAB_ID&&lease.token===writerToken)&&(!route||ownsRouteForWrite());}
   function protectedDurableOverrides(overrides={}){
     const next={...overrides};
     if(durableDriveAppearanceRaw!=null&&!Object.prototype.hasOwnProperty.call(next,DRIVE_APPEARANCE_STORE))next[DRIVE_APPEARANCE_STORE]=durableDriveAppearanceRaw;
@@ -431,18 +460,19 @@
   }
   function queueDurableCommit(reason='app-checkpoint',overrides=null,immediate=false,activeCheckpoint=false){
     if(overrides)Object.assign(durablePendingOverrides,overrides);durablePendingReasons.push(String(reason));durablePendingActiveCheckpoint=durablePendingActiveCheckpoint||activeCheckpoint;clearTimeout(durableCommitTimer);
-    const run=()=>{durableCommitTimer=null;if(!durableStorage||!durableStorageReady||historyMutationInProgress){durableCommitTimer=setTimeout(run,250);return;}const pending=takeDurablePending(reason);durableStorage.commit(pending.nextOverrides,{reason:[...new Set(pending.reasons)].slice(-3).join('+')||reason,logicalClock:durableLogicalClock(durableStorage.capture(pending.nextOverrides)),activeCheckpoint:pending.checkpoint}).catch(()=>{});};
+    const run=()=>{durableCommitTimer=null;if(!durableStorage||!durableStorageReady||historyMutationInProgress){durableCommitTimer=setTimeout(run,250);return;}const pending=takeDurablePending(reason);if(!fullJournalOwner()||pendingRecoveryRoute)return;durableStorage.commit(pending.nextOverrides,{isCurrent:fullJournalOwner,reason:[...new Set(pending.reasons)].slice(-3).join('+')||reason,logicalClock:durableLogicalClock(durableStorage.capture(pending.nextOverrides)),activeCheckpoint:pending.checkpoint}).catch(()=>{});};
     if(immediate)run();else durableCommitTimer=setTimeout(run,450);
   }
   async function flushDurableCommit(reason='critical-checkpoint',overrides=null,activeCheckpoint=false){
     clearTimeout(durableCommitTimer);durableCommitTimer=null;if(!durableStorageInit)durableStorageInit=initDurableStorage();await durableStorageInit;
     const pending=takeDurablePending(reason,overrides,activeCheckpoint);
-    return durableStorage.commit(pending.nextOverrides,{reason:[...new Set(pending.reasons)].slice(-3).join('+')||reason,logicalClock:durableLogicalClock(durableStorage.capture(pending.nextOverrides)),activeCheckpoint:pending.checkpoint});
+    if(!fullJournalOwner())return {committed:false,reason:'writer-changed'};
+    return durableStorage.commit(pending.nextOverrides,{isCurrent:fullJournalOwner,reason:[...new Set(pending.reasons)].slice(-3).join('+')||reason,logicalClock:durableLogicalClock(durableStorage.capture(pending.nextOverrides)),activeCheckpoint:pending.checkpoint});
   }
   async function initDurableStorage(){
     const appearanceRevision=driveAppearanceRevision;
     try{
-      const module=await import('./routeheat-storage.js?v=11.1.1-r1');
+      const module=await import('./routeheat-storage.js?v=11.2.1-r1');
       durableStorage=module.createRouteHeatStorage({keys:DURABLE_STORAGE_KEYS,arrayKeys:DURABLE_ARRAY_KEYS,objectKeys:DURABLE_OBJECT_KEYS,journalLimit:40,activeKey:ACTIVE_ROUTE_STORE,historyKey:STORE,activeCheckpointLimit:8,getLogicalClock:durableLogicalClock,onStatus:setDurableStorageStatus});
       const result=await durableStorage.init();durableStorageReady=true;hydrateDriveAppearance(result,appearanceRevision);
       const historyFailure=(result.failures||[]).some(item=>item?.key===STORE),activeFailure=(result.failures||[]).some(item=>item?.key===ACTIVE_ROUTE_STORE),journalHistoryRaw=result.snapshot?.values?.[STORE],journalActiveRaw=result.snapshot?.values?.[ACTIVE_ROUTE_STORE];
@@ -932,12 +962,12 @@
   const formatDistance = meters => {if(!meters)return '—';const value=distanceUnits==='kilometers'?meters/1000:meters/1609.344;return `${value.toFixed(1)} ${distanceUnits==='kilometers'?'km':'mi'}`;};
   const trackCoords = r => trackPointSlots(r).filter(Boolean).map(point=>[point.lat,point.lng]);
   const finishedDistances=new WeakMap();
-  const trackDistance = r => {
+  const trackDistance = (r,knownSlots=null) => {
     // Finished snapshots are replaced on edits/imports; never memoize a live GPS trail.
     const floor=Math.max(0,Number(r?.recordedDistanceMeters)||0),key=r?.endedAt&&Array.isArray(r.track)?r.track:null,rev=r?.revision,breaksKey=r?.trackBreakTimes;
     const cached=key&&finishedDistances.get(key);
     if(cached&&cached.rev===rev&&cached.breaks===breaksKey&&cached.breakCount===(breaksKey?.length||0)&&cached.count===key.length&&cached.tail===key.at(-1))return Math.max(floor,cached.meters);
-    const points=trackPointSlots(r),breaks=new Set(trackBreakIndices(r));let meters=0;for(let i=1;i<points.length;i++)if(!breaks.has(i)&&heatTrackEdgeIsContinuous(points[i-1],points[i]))meters+=distanceM(points[i-1],points[i]);if(key)finishedDistances.set(key,{rev,breaks:breaksKey,breakCount:breaksKey?.length||0,count:key.length,tail:key.at(-1),meters});return Math.max(meters,floor);};
+    const points=knownSlots||trackPointSlots(r),breaks=new Set(trackBreakIndices(r));let meters=0;for(let i=1;i<points.length;i++)if(!breaks.has(i)&&heatTrackEdgeIsContinuous(points[i-1],points[i]))meters+=distanceM(points[i-1],points[i]);if(key)finishedDistances.set(key,{rev,breaks:breaksKey,breakCount:breaksKey?.length||0,count:key.length,tail:key.at(-1),meters});return Math.max(meters,floor);};
   function derivedGpsDwellEstimate(saved,stop){
     if(!saved||!stop||stop.corrected||stop.estimatedLocation||stop.locationSource==='manual'||!validMapPoint(stop))return null;
     const accuracy=Number(stop.accuracy);if(Number.isFinite(accuracy)&&accuracy>45)return null;
@@ -1305,20 +1335,57 @@
     else if(action.state!=='saved'&&attempt===action.attempt)action.state='error';
     renderFieldAction();
   }
+  // Geometry is normally append-only, but imports, repairs and undo can alter
+  // earlier fixes, including in place. Verify every source coordinate/time
+  // against its packed block before reusing bytes. A weak key and size cap
+  // keep this an optional in-memory accelerator, never a recovery source.
+  const saveTrailBlocks=new WeakMap(),saveBlockSize=128,emptySaveSlot=Symbol();
+  function packedSavePoint(raw){
+    if(raw==null)return null;
+    const p=trackPoint(raw);return p?[+p.lat.toFixed(6),+p.lng.toFixed(6),Math.round(Number(p.timestamp)||Date.now())]:null;
+  }
+  function packedSaveTrail(track){
+    if(track.length<256||track.length>24000)return JSON.stringify(track.map(packedSavePoint));
+    let blocks=saveTrailBlocks.get(track);if(!blocks){blocks=[];saveTrailBlocks.set(track,blocks);}
+    const pieces=[];
+    for(let i=0,b=0;i<track.length;i+=saveBlockSize,b++){
+      const n=Math.min(saveBlockSize,track.length-i),old=blocks[b];let same=old?.length===n&&!old.volatile;
+      if(same)for(let j=0,k=0;j<n;j++,k+=3){const p=track[i+j],a=Array.isArray(p);
+        if((p==null?emptySaveSlot:a?p[0]:p.lat)!==old.values[k]||(p==null?null:a?p[1]:p.lng)!==old.values[k+1]||(p==null?null:a?p[2]:p.timestamp)!==old.values[k+2]){same=false;break;}
+      }
+      if(!same){
+        const values=[],packed=[];let volatile=false;
+        for(let j=0;j<n;j++){const raw=track[i+j],p=raw==null?null:trackPoint(raw);
+          packed.push(packedSavePoint(raw));
+          if(raw==null)values.push(emptySaveSlot,null,null);
+          else {values.push(p.lat,p.lng,p.timestamp);if(!Number(p.timestamp))volatile=true;}
+        }
+        blocks[b]={length:n,values,volatile,text:JSON.stringify(packed).slice(1,-1)};
+      }
+      pieces.push(blocks[b].text);
+    }
+    blocks.length=pieces.length;return '['+pieces.join(',')+']';
+  }
   function serializeActiveRoute(saved){
     if(!saved)return null;
-    // Only track is replaced. The final stringify takes the snapshot synchronously;
-    // don't stringify, parse and allocate a second copy of the original GPS trail first.
-    const compact={...saved};compact.track=(saved.track||[]).map(raw=>{if(raw==null)return null;const point=trackPoint(raw);return point?[+point.lat.toFixed(6),+point.lng.toFixed(6),Math.round(Number(point.timestamp)||Date.now())]:null;});return JSON.stringify(compact);
+    // Preserve the previous serializer's exact field order and bytes; don't
+    // search/replace a placeholder that might also occur in user-provided data.
+    const track=saved.track||[];
+    if(track.length<256||track.length>24000)return JSON.stringify({...saved,track:track.map(packedSavePoint)});
+    const first=Object.create(null),last=Object.create(null);let target=first;
+    for(const key of Object.keys(saved)){if(key==='track')target=last;else target[key]=saved[key];}
+    const left=JSON.stringify(first).slice(1,-1),right=JSON.stringify(last).slice(1,-1);
+    return '{'+(left?left+',':'')+'"track":'+packedSaveTrail(track)+(right?','+right:'')+'}';
   }
-  async function flushActiveCommit(raw,reason='active-route',checkpoint=false){
-    if(!durableStorageInit)durableStorageInit=initDurableStorage();await durableStorageInit;if(typeof durableStorage?.commitActive==='function')return durableStorage.commitActive(raw,{reason,logicalClock:durableLogicalClock({[ACTIVE_ROUTE_STORE]:raw}),activeCheckpoint:checkpoint});return flushDurableCommit(reason,{[ACTIVE_ROUTE_STORE]:raw},checkpoint);
+  async function flushActiveCommit(raw,reason='active-route',checkpoint=false,logicalClock=null){
+    const token=writerToken,isCurrent=token?()=>{const lease=readRouteWriter();return !readOnlyUntilReload&&!writerBlocked&&lease?.tabId===TAB_ID&&lease.token===token;}:null;
+    if(!durableStorageInit)durableStorageInit=initDurableStorage();await durableStorageInit;if(isCurrent&&!isCurrent())return {committed:false,reason:'writer-changed'};if(typeof durableStorage?.commitActive==='function')return durableStorage.commitActive(raw,{reason,logicalClock:logicalClock??durableLogicalClock({[ACTIVE_ROUTE_STORE]:raw}),activeCheckpoint:checkpoint,isCurrent});return flushDurableCommit(reason,{[ACTIVE_ROUTE_STORE]:raw},checkpoint);
   }
   function saveActiveRoute(immediate=false,checkpoint=false,reason='active-route'){
     if(routeFinishing&&!String(reason).startsWith('route-finish'))return;
-    if(!route){clearTimeout(activeSaveTimer);activeSaveTimer=null;latestActiveRaw=null;durableActiveRaw=null;try{localStorage.removeItem(ACTIVE_ROUTE_STORE);}catch{}void flushActiveCommit(null,'active-route-cleared',false).catch(()=>{});return;}
+    if(!route){if(!writerToken||writerBlocked||readOnlyUntilReload||readRouteWriter()?.token!==writerToken)return;clearTimeout(activeSaveTimer);activeSaveTimer=null;latestActiveRaw=null;durableActiveRaw=null;try{localStorage.removeItem(ACTIVE_ROUTE_STORE);}catch{}void flushActiveCommit(null,'active-route-cleared',false).catch(()=>{});return;}
     const write=()=>{
-      activeSaveTimer=null;if(!route||route.endedAt)return;
+      activeSaveTimer=null;if(!route||route.endedAt||!ownsRouteForWrite())return;
       const activeId=String(route.id),action=fieldAction?.routeId===activeId?fieldAction:null,attempt=action?++action.attempt:0;
       let raw;
       try {route.draftSavedAt=Date.now();raw=serializeActiveRoute(route);}
@@ -1334,7 +1401,7 @@
         if(!mirrored)settleFieldWrite(action,attempt,ok);
         if(!ok&&!mirrored&&latestActiveRaw===raw)setDurableStorageStatus({state:'error',message:'Not saved on this device. Keep RouteHeat open; retry while parked or export a backup. Internet is not required.'});
       };
-      void flushActiveCommit(raw,mirrored?reason:reason+'-journal-only',checkpoint)
+      void flushActiveCommit(raw,mirrored?reason:reason+'-journal-only',checkpoint,routeLogicalTime(route))
         .then(result=>finishJournal(result?.committed===true),()=>finishJournal(false));
     };
     if(immediate){clearTimeout(activeSaveTimer);activeSaveTimer=null;write();return;}
@@ -1344,27 +1411,69 @@
   function readActiveRoute(){try{const raw=latestActiveRaw??durableActiveRaw??localStorage.getItem(ACTIVE_ROUTE_STORE),saved=normalizeRouteData(parseStoredJson(raw,null));if(!saved||saved.endedAt||!saved.id||!saved.startedAt)return null;if(saved.driveExperience==='basic')return saved;saved.paceGoal=Math.max(1,Number(saved.paceGoal)||20);saved.plannedStops=saved.sweeps?.length&&Number(saved.plannedStops)===0?0:Math.max(1,Number(saved.plannedStops)||100);return saved;}catch(error){return null;}}
   function readRouteWriter(){try{const value=JSON.parse(localStorage.getItem(WRITER_STORE)||'null');return value&&typeof value==='object'?value:null;}catch{return null;}}
   const foreignWriterActive=value=>!!(value&&value.tabId!==TAB_ID&&Date.now()-Number(value.updatedAt||0)<WRITER_TTL_MS);
+  function ownsRouteForWrite(){
+    if(writerBlocked||readOnlyUntilReload||!writerToken)return false;
+    const lease=readRouteWriter();return !!lease&&lease.tabId===TAB_ID&&lease.token===writerToken&&String(lease.routeId)===String(route?.id);
+  }
   function heartbeatRouteWriter(){
-    if(!route?.id)return;const existing=readRouteWriter();if(foreignWriterActive(existing,route.id)){writerBlocked=true;openWriterConflict(null,route.id);return;}
-    const value={version:1,tabId:TAB_ID,routeId:String(route.id),token:existing?.tabId===TAB_ID?existing.token:eventId('writer'),updatedAt:Date.now()};
+    if(!route?.id||readOnlyUntilReload)return;const existing=readRouteWriter();if(!ownsRouteForWrite()){writerBlocked=true;if(!writerQuiet&&!$('#writerConflictModal')?.classList.contains('open'))openWriterConflict(null,route.id);return;}
+    if(Date.now()-Number(existing.updatedAt)<5000)return;
+    const value={...existing,finishing:!!routeFinishing,clientId:writerClientId||existing.clientId,updatedAt:Date.now()};
     try{localStorage.setItem(WRITER_STORE,JSON.stringify(value));writerBlocked=false;}catch{}
   }
   function startWriterHeartbeat(){clearInterval(writerHeartbeatTimer);heartbeatRouteWriter();writerHeartbeatTimer=setInterval(heartbeatRouteWriter,10000);}
-  function claimRouteWriter(routeId,force=false){
-    const existing=readRouteWriter();if(!force&&foreignWriterActive(existing,routeId))return false;
-    const claim={version:1,tabId:TAB_ID,routeId:String(routeId||''),token:eventId('writer'),updatedAt:Date.now()};
-    try{localStorage.setItem(WRITER_STORE,JSON.stringify(claim));const confirmed=readRouteWriter();if(confirmed?.tabId!==TAB_ID||confirmed?.token!==claim.token)return false;}catch{return true;}
-    writerBlocked=false;startWriterHeartbeat();return true;
+  const sameWriterLease=(a,b)=>!!(a&&b&&a.token&&a.tabId&&a.token===b.token&&a.tabId===b.tabId&&a.clientId===b.clientId&&String(a.routeId)===String(b.routeId));
+  function claimRouteWriter(routeId,force=false,check=null){
+    const existing=readRouteWriter();
+    // Bind any asynchronous liveness check to precisely the lease we examined.
+    // Never use proof about one document to displace its successor.
+    if(check&&!sameWriterLease(existing,check.lease))return false;
+    if(existing?.tabId!==TAB_ID&&existing?.finishing){
+      if(check?.info?.priorPresent===true)return false;
+      if((existing.clientId||foreignWriterActive(existing))&&!(check?.info?.priorPresent===false&&check.info.self)&&!(force&&check?.explicit&& !foreignWriterActive(existing)))return false;
+    }
+    if(!force&&existing?.tabId!==TAB_ID&&(existing?.clientId||foreignWriterActive(existing)))return false;
+    const claim={version:1,tabId:TAB_ID,routeId:String(routeId||''),token:eventId('writer'),updatedAt:Date.now(),clientId:writerClientId};
+    try{localStorage.setItem(WRITER_STORE,JSON.stringify(claim));const confirmed=readRouteWriter();if(confirmed?.tabId!==TAB_ID||confirmed?.token!==claim.token)return false;}catch{return false;}
+    writerQuiet=false;writerToken=claim.token;writeWriterReceipt(claim);learnWriterClient();writerBlocked=false;return true;
   }
-  function releaseRouteWriter(){clearInterval(writerHeartbeatTimer);writerHeartbeatTimer=null;const current=readRouteWriter();if(current?.tabId===TAB_ID)try{localStorage.removeItem(WRITER_STORE);}catch{}writerBlocked=false;}
+  function releaseRouteWriter(){clearInterval(writerHeartbeatTimer);writerHeartbeatTimer=null;const current=readRouteWriter();if(current?.tabId===TAB_ID&&current.token===writerToken)try{localStorage.removeItem(WRITER_STORE);}catch{}writerToken='';}
   function openWriterConflict(resume=null,routeId=null){
     pendingWriterTakeover={resume,routeId:String(routeId||route?.id||'')};const modal=$('#writerConflictModal'),summary=$('#writerConflictSummary');
-    if(summary)summary.textContent='Another RouteHeat window currently owns route changes. Keep that window, or explicitly take over here while parked.';
+    if(summary)summary.textContent='A different window holds the save lease, or this window has an older copy. Nothing was discarded. If you closed the other window, continue here while parked to load the latest saved stops.';
     if(modal){modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>$('#cancelWriterTakeover')?.focus(),0);}else toast('Route is active in another RouteHeat window');
   }
   function closeWriterConflict(){const modal=$('#writerConflictModal');if(modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}if(!document.querySelector('.modal.open'))document.body.classList.remove('modal-scroll-locked');pendingWriterTakeover=null;}
-  function takeOverRouteWriter(){const pending=pendingWriterTakeover;if(!pending)return;if(!claimRouteWriter(pending.routeId,true)){toast('Could not take over the active route');return;}const resume=pending.resume;closeWriterConflict();if(typeof resume==='function')resume();else toast('This window now owns the active route');}
-  function ensureRouteWriter(){if(!route?.id)return true;const current=readRouteWriter();if(current?.tabId===TAB_ID&&!writerBlocked){heartbeatRouteWriter();return true;}if(claimRouteWriter(route.id,false))return true;openWriterConflict(null,route.id);return false;}
+  function reloadLatestDraft(){readOnlyUntilReload=true;writerBlocked=true;clearTimeout(activeSaveTimer);activeSaveTimer=null;window.RouteHeatLaunch?.markDraftRefresh?.();location.reload();}
+  async function takeOverRouteWriter(){
+    const pending=pendingWriterTakeover;if(!pending)return;
+    const lease=readRouteWriter();let check=null;
+    if(lease?.finishing&&lease.tabId!==TAB_ID){
+      const info=lease.clientId?await writerClientInfo(lease.clientId):null;
+      if(pending!==pendingWriterTakeover)return;
+      if(info?.self)writerClientId=info.self;
+      check={lease,info,explicit:true};
+      if(info?.priorPresent||(!info&&foreignWriterActive(lease))){
+        const copy=info?.priorPresent?'The other window is still finishing. Let it finish there, then reopen this window to load the saved route.':'The previous finish could not be verified. If the other window is closed, wait 90 seconds and retry here while parked.';
+        $('#writerConflictSummary').textContent=copy;toast(copy);return;
+      }
+    }
+    if(!claimRouteWriter(pending.routeId,true,check)){toast('Could not claim the current route. Nothing was discarded. Recheck the other window, then retry while parked.');return;}closeWriterConflict();reloadLatestDraft();
+  }
+  function ensureRouteWriter(){if(!route?.id)return true;if(ownsRouteForWrite()){heartbeatRouteWriter();return true;}writerBlocked=true;if(!readOnlyUntilReload&&!$('#writerConflictModal')?.classList.contains('open'))openWriterConflict(null,route.id);return false;}
+  async function claimRecoveryWriter(id){
+    const existing=readRouteWriter();
+    if(!existing?.clientId||existing.tabId===TAB_ID)return claimRouteWriter(id);
+    let receipt=null;try{receipt=JSON.parse(sessionStorage.getItem(WRITER_RECEIPT)||'null');}catch{}
+    const sameSession=receipt?.token===existing.token&&receipt?.tabId===existing.tabId&&String(receipt?.routeId)===String(id)&&String(existing.routeId)===String(id);
+    const info=await writerClientInfo(existing.clientId),now=readRouteWriter();
+    if(!now||now.tabId===TAB_ID)return claimRouteWriter(id);
+    if(!info||info.priorPresent||now.token!==existing.token||now.tabId!==existing.tabId)return false;
+    // A copied sessionStorage token alone is never proof. A silent, frozen,
+    // or merely backgrounded window must not lose ownership based on timeout.
+    if(!sameSession&&foreignWriterActive(now))return false;
+    writerClientId=info.self;return claimRouteWriter(id,true,{lease:existing,info});
+  }
   function renderUniversalUndo(){
     renderFieldAction();
     const banner=$('#universalUndoBanner'),summary=$('#universalUndoSummary'),title=$('#universalUndoTitle');if(!banner)return;
@@ -1627,7 +1736,7 @@
     const label=state==='tap'?'Restore and test sound':'Test sound';
     if(button.textContent!==label)button.textContent=label;
   }
-  const fieldAudio=window.RouteHeatAudio?.create({enabled:()=>soundEnabled&&soundVolume>0,onStatus:soundStatus,onInterrupt:cancelStopSpeech});
+  const fieldAudio=window.RouteHeatAudio?.create({enabled:()=>soundEnabled&&soundVolume>0,warmOnGesture:()=>!!route,onStatus:soundStatus,onInterrupt:cancelStopSpeech});
   fieldAudio?.bind();
   function primeAudio(){return fieldAudio?.warm();}
   function playStopSound(stop=null,preview=false){
@@ -1830,14 +1939,15 @@
   function renderHealth(){const health=healthSnapshot(),gpsDot=$('#gpsDot');$('#settingsGpsHealth').textContent=health.gpsLabel;$('#settingsBatteryHealth').textContent=health.batteryLabel;if(lastGpsAt&&health.gpsKind==='error'){gpsDot.classList.remove('live');gpsDot.classList.add('warn');$('#gpsStatus').textContent='GPS stale';if(route&&document.visibilityState==='visible')scheduleGpsRestart();}else if(lastGpsAt){gpsDot.classList.remove('warn');gpsDot.classList.add('live');}}
   async function initBatteryHealth(){if(!navigator.getBattery){renderHealth();return;}try{batteryManager=await navigator.getBattery();['levelchange','chargingchange'].forEach(event=>batteryManager.addEventListener(event,renderHealth));}catch(error){}renderHealth();}
   function renderNeighborhoodSettingsStatus(){const toggle=$('#settingsNeighborhoodSnapshot'),status=$('#neighborhoodSettingsStatus');if(toggle)toggle.checked=neighborhoodSnapshotEnabled;if(!status)return;if(!neighborhoodSnapshotEnabled){status.textContent='Off · no Census lookup will run. Existing saved snapshots remain available until removed.';status.dataset.state='off';return;}const messages={ready:'On · signed in and ready to build after finished routes.',checking:'On · checking Cloud sign-in and Edge Function setup.','signed-out':'On · sign in to Cloud before RouteHeat can build snapshots.',offline:'On · saved snapshots work offline; new lookups wait for internet.','setup-error':'On · deploy the included Supabase Edge Function to finish setup.',error:'On · Neighborhood service needs attention before the next lookup.'};status.textContent=neighborhoodCloudState.message&&['setup-error','error'].includes(neighborhoodCloudState.status)?neighborhoodCloudState.message:(messages[neighborhoodCloudState.status]||messages.checking);status.dataset.state=neighborhoodCloudState.status;}
-  function renderAtmosphereSettingsStatus(){if(!$('#settingsModal')?.classList.contains('open'))return;const toggle=$('#settingsRouteAtmosphere'),status=$('#atmosphereSettingsStatus'),missing=window.RouteHeatAtmosphere?routes().filter(saved=>saved.endedAt&&window.RouteHeatAtmosphere.needsRefresh(saved)&&window.RouteHeatAtmosphere.coarseRoutePoint(saved)).length:0;if(toggle)toggle.checked=atmosphereEnabled;if(status)status.textContent=atmosphereEnabled?`On · ${missing?`${missing} saved route day${missing===1?' is':'s are'} ready to fill.`:'new saved routes will build automatically.'}`:'Off · existing saved atmosphere cards are kept.';if($('#backfillRouteAtmosphere'))$('#backfillRouteAtmosphere').disabled=!atmosphereEnabled||!missing;}
+  function renderAtmosphereSettingsStatus(){if(!$('#settingsModal')?.classList.contains('open'))return;const toggle=$('#settingsRouteAtmosphere'),status=$('#atmosphereSettingsStatus'),missing=atmosphereEnabled&&window.RouteHeatAtmosphere?intelligenceHistory().filter(saved=>saved.endedAt&&window.RouteHeatAtmosphere.needsRefresh(saved)&&window.RouteHeatAtmosphere.coarseRoutePoint(saved)).length:0;if(toggle)toggle.checked=atmosphereEnabled;if(status)status.textContent=atmosphereEnabled?`On · ${missing?`${missing} saved route day${missing===1?' is':'s are'} ready to fill.`:'new saved routes will build automatically.'}`:'Off · existing saved atmosphere cards are kept.';if($('#backfillRouteAtmosphere'))$('#backfillRouteAtmosphere').disabled=!atmosphereEnabled||!missing;}
   let driveStudioReturnFocus=null,driveDistanceDisplayCache=null,driveDockObserver=null,lastDriveProgressSnapshot=null;
   function applyDriveAppearance(){
     const view=$('#driveView'),appearance=window.RouteHeatCustomize.normalize(driveAppearance);if(!view)return;
     for(const [name,value] of Object.entries({driveLayout:appearance.layout,drivePosition:appearance.position,driveSize:appearance.size,driveDial:appearance.dial,driveProgress:appearance.progress,cardColumns:appearance.cardColumns,cornerSize:appearance.cornerSize}))view.dataset[name]=value;
     document.body.dataset.driveLayout=appearance.layout;
-    const selected=new Set(appearance.cards);
+    const selected=new Set(appearance.cards),wasGhostHidden=view.querySelector('[data-drive-card="ghost"]')?.hidden;
     view.querySelectorAll('[data-drive-card]').forEach(card=>{card.hidden=!selected.has(card.dataset.driveCard);card.style.order=String(appearance.cards.indexOf(card.dataset.driveCard));});
+    if(wasGhostHidden&&selected.has('ghost')&&view.classList.contains('active'))renderGhostRun();
     view.dataset.cardsEmpty=String(!appearance.cards.length);
     $('#driveCards').hidden=!appearance.cards.length;$('#driveProgress').hidden=!appearance.showProgress;
     // Restyle the already-computed counters immediately. Changing appearance
@@ -1910,7 +2020,7 @@
 
   function applyDriveMode(){const view=$('#driveView'),pro=driveMode==='pro';view?.classList.toggle('drive-pro',pro);if($('#driveProBadge'))$('#driveProBadge').hidden=!pro;if($('#settingsDrivePro'))$('#settingsDrivePro').checked=pro;}
   function setDriveMode(enabled,announce=true){driveMode=enabled?'pro':'standard';try{localStorage.setItem(DRIVE_MODE_STORE,driveMode);}catch{}queueDurableCommit('drive-mode',{[DRIVE_MODE_STORE]:driveMode},true);applyDriveMode();renderDrive();if(announce)toast(driveMode==='pro'?'Pace edge lighting on':'Pace edge lighting off');}
-  function syncSettingsUi(){applyTheme();applyDriveMode();applyDriveAppearance();syncDriveAppearanceControls();$('#settingsSound').checked=soundEnabled;$('#settingsVibration').checked=vibrationEnabled;$('#settingsAutoDetect').checked=autoEnabled;$('#settingsMapFollow').checked=mapFollowEnabled;if($('#settingsDeliveryFeedback'))$('#settingsDeliveryFeedback').checked=deliveryFeedbackEnabled;$('#soundVolume').value=String(soundVolume);$('#soundVolumeValue').textContent=`${soundVolume}%`;document.querySelectorAll('#soundChoices button').forEach(button=>button.classList.toggle('active',button.dataset.sound===soundProfile));document.querySelectorAll('#unitChoices button').forEach(button=>button.classList.toggle('active',button.dataset.units===distanceUnits));renderNeighborhoodSettingsStatus();renderAtmosphereSettingsStatus();renderHealth();}
+  function syncSettingsUi(reapply=true){if(reapply){applyTheme();applyDriveMode();applyDriveAppearance();syncDriveAppearanceControls();}$('#settingsDrivePro').checked=driveMode==='pro';$('#settingsRouteAtmosphere').checked=atmosphereEnabled;$('#settingsSound').checked=soundEnabled;$('#settingsVibration').checked=vibrationEnabled;$('#settingsAutoDetect').checked=autoEnabled;$('#settingsMapFollow').checked=mapFollowEnabled;if($('#settingsDeliveryFeedback'))$('#settingsDeliveryFeedback').checked=deliveryFeedbackEnabled;$('#soundVolume').value=String(soundVolume);$('#soundVolumeValue').textContent=`${soundVolume}%`;document.querySelectorAll('#soundChoices button').forEach(button=>button.classList.toggle('active',button.dataset.sound===soundProfile));document.querySelectorAll('#unitChoices button').forEach(button=>button.classList.toggle('active',button.dataset.units===distanceUnits));renderNeighborhoodSettingsStatus();if(reapply)renderAtmosphereSettingsStatus();renderHealth();}
   const storageSizeLabel=bytes=>{const value=Math.max(0,Number(bytes)||0);return value<1048576?`${Math.max(value?1:0,Math.round(value/1024))} KB`:`${(value/1048576).toFixed(value<10485760?1:0)} MB`;};
   async function updateStorageEstimate(){
     let localBytes=0;try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i),value=localStorage.getItem(key)||'';localBytes+=(key.length+value.length)*2;}}catch{}
@@ -1936,8 +2046,35 @@
     checks.forEach(key=>{const item=list?.querySelector(`[data-readiness="${key}"]`)||document.querySelector(`[data-readiness="${key}"]`);if(!item)return;item.dataset.state=snapshot[key].state;const copy=item.querySelector('small')||item.querySelector('span:last-child');if(copy)copy.textContent=snapshot[key].label;});renderPreRouteForecast();return snapshot;
   }
   async function runReadinessCheck(){getPosition(false);if(soundEnabled)await primeAudio();await updateStorageEstimate();renderRouteReadiness();toast('Route readiness refreshed');}
-  function openSettings(){$('#settingsModal').classList.add('open');syncSettingsUi();updateStorageEstimate();updateRecentlyDeletedSummary();$('#settingsModal').setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>$('#closeSettings').focus(),0);}
-  function closeSettings(){$('#settingsModal').classList.remove('open');$('#settingsModal').setAttribute('aria-hidden','true');document.body.classList.remove('modal-scroll-locked');$('#settingsBtn').focus();}
+  let settingsOpenEpoch=0,settingsSectionObserver=null;
+  function cancelSettingsSections(){settingsOpenEpoch++;settingsSectionObserver?.disconnect();settingsSectionObserver=null;}
+  function readSettingsSections(epoch){
+    const modal=$('#settingsModal');if(epoch!==settingsOpenEpoch||!modal.classList.contains('open'))return;
+    const tasks=new Map([[$('#atmosphereSettingsStatus')?.closest('.settings-section'),renderAtmosphereSettingsStatus],[$('#settingsStorage')?.closest('.settings-section'),()=>{renderDurableStorageStatus();void updateStorageEstimate();}],[$('#settingsRecentlyDeletedSummary')?.closest('.settings-section'),updateRecentlyDeletedSummary]]);
+    tasks.delete(null);tasks.delete(undefined);
+    if(typeof IntersectionObserver!=='function'){tasks.forEach(read=>read());return;}
+    const observer=new IntersectionObserver(entries=>{if(epoch!==settingsOpenEpoch)return;for(const entry of entries){const read=tasks.get(entry.target);if(!entry.isIntersecting||!read)continue;observer.unobserve(entry.target);tasks.delete(entry.target);read();}if(!tasks.size)observer.disconnect();},{root:null,rootMargin:'80px 0px'});
+    settingsSectionObserver=observer;tasks.forEach((_,el)=>observer.observe(el));
+  }
+  function openSettings({revealAll=false}={}){
+    cancelSettingsSections();const epoch=settingsOpenEpoch,modal=$('#settingsModal');
+    const opener=document.activeElement,keyboard=opener?.matches?.(':focus-visible');
+    // For a fresh touch opening, paint the actual header, close button and
+    // top controls before revealing the long sheet. Preserve a scrolled reopen.
+    const staged=!keyboard&&!settingsWasScrolled&&!revealAll;
+    modal.classList.toggle('settings-entering',staged);
+    modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');
+    syncSettingsUi(false);
+    // Give the opened sheet a paint opportunity. Never scan an entire route
+    // archive or re-parent dial controls just because the user tapped Settings.
+    // Move focus once, not after a scroll/tap. Delayed focus can scroll a
+    // sheet back to its header in WebKit even with preventScroll specified.
+    const sheet=modal.querySelector('.settings-sheet');
+    (settingsWasScrolled&&!keyboard?sheet:$('#closeSettings')).focus({preventScroll:true});
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(epoch!==settingsOpenEpoch)return;modal.classList.remove('settings-entering');readSettingsSections(epoch);}));
+  }
+  let settingsWasScrolled=false;
+  function closeSettings(){const modal=$('#settingsModal');settingsWasScrolled=modal.querySelector('.settings-sheet').scrollTop>0;cancelSettingsSections();modal.classList.remove('open','settings-entering');modal.setAttribute('aria-hidden','true');document.body.classList.remove('modal-scroll-locked');const trigger=$('#settingsBtn'),epoch=settingsOpenEpoch;queueMicrotask(()=>{if(epoch===settingsOpenEpoch&&!document.querySelector('.modal.open,dialog[open]')&&(document.activeElement===document.body||modal.contains(document.activeElement)))trigger.focus({preventScroll:true});});if(!map)scheduleInitialLiveMap();}
 
   const ROUTE_SCAN_FIELDS=Object.freeze({stops:'scanStops',multiLocationStops:'scanMultiLocationStops',totalLocations:'scanTotalLocations',totalPackages:'scanTotalPackages',stopsToDo:'scanStopsToDo',stopsSuccessful:'scanStopsSuccessful',packagesToDeliver:'scanPackagesToDeliver'});
   function routeScanProgress(title,detail,state='') {const card=$('#routeScanProgress');if(!card)return;card.className=`route-scan-progress${state?` ${state}`:''}`;const strong=card.querySelector('b'),small=card.querySelector('small');if(strong)strong.textContent=title;if(small)small.textContent=detail;}
@@ -2003,7 +2140,7 @@
     saved.atmosphere=updated;touchRoute(saved,true);all[index]=saved;if(!saveRoutes(all)){toast('Could not save the observation. Try again after freeing device storage.');return false;}
     window.dispatchEvent(new CustomEvent('routeheat:route-saved',{detail:{route:saved,source:'atmosphere'}}));renderHistory();renderOpenAtmosphereCards(routeId);toast(observation?'Your weather observation is saved':'Weather observation removed');return true;
   }
-  function openWhatsNew(force=false){if(!force&&(route||document.querySelector('.modal.open')))return false;whatsNewReturnFocus=document.activeElement;try{localStorage.setItem(WHATS_NEW_STORE,'11.2.0');}catch{}const modal=$('#whatsNewModal'),closeButton=$('#closeWhatsNew'),doneButton=$('#doneWhatsNew');closeButton.onclick=()=>closeWhatsNew();doneButton.onclick=()=>closeWhatsNew();modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>doneButton.focus(),0);return true;}
+  function openWhatsNew(force=false){if(!force&&(route||document.querySelector('.modal.open')))return false;whatsNewReturnFocus=document.activeElement;try{localStorage.setItem(WHATS_NEW_STORE,'11.2.1');}catch{}const modal=$('#whatsNewModal'),closeButton=$('#closeWhatsNew'),doneButton=$('#doneWhatsNew');closeButton.onclick=()=>closeWhatsNew();doneButton.onclick=()=>closeWhatsNew();modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>doneButton.focus(),0);return true;}
   function closeWhatsNew(restoreFocus=true){const modal=$('#whatsNewModal'),focus=whatsNewReturnFocus;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');whatsNewReturnFocus=null;if(!document.querySelector('.modal.open'))document.body.classList.remove('modal-scroll-locked');if(restoreFocus&&focus?.isConnected&&focus.getClientRects().length)setTimeout(()=>focus.focus(),0);}
   // Release notes are available in Settings. Do not put a timed modal over the first navigation gesture.
   function renderOrchestraCard(saved,selector,{compact=false}={}){const card=$(selector);if(!card||!saved||!window.RouteHeatOrchestra)return;card.innerHTML=window.RouteHeatOrchestra.renderCard(saved,{compact});card.hidden=false;}
@@ -2093,7 +2230,7 @@
     fieldAction=null;
     if(!route)return;route=normalizeRouteData(route);if(route.driveExperience==='basic')window.RouteHeatBasicDetection?.reset(route,Date.now(),false);if(recovered){window.RouteHeatDelays?.suspend(route);if(route.driveExperience!=='basic'){autoMode=normalizeAutoMode(route.autoDetector?.mode||autoMode);autoEnabled=autoMode!=='off';}}pendingAutoSuggestion=(route.autoSuggestions||[]).slice().reverse().find(item=>item.status==='pending')||null;followMap=mapFollowEnabled;resetDetector({preserveSession:true});if(route.autoDetectionSession||route.autoServiceSession)restoreDetectorFromRouteSession(true);renderAutoTrainingStatus();renderAutoSuggestion();renderAutoMultiArm();primeAudio();closeGoalSetup(false);$('#recoveryModal').classList.remove('open');$('#recoveryModal').setAttribute('aria-hidden','true');
     $('#routeToggle').classList.add('running');$('#routeToggle').innerHTML='<span class="play">■</span><span>Finish</span>';$('#pauseBtn').hidden=false;$('#routeTitle').textContent=route.pausedAt?'On break':routeRescuePhases(route).length?'Rescue in progress':'Route in progress';$('#pauseBtn').innerHTML=route.pausedAt?'<span>▶</span><span>Resume</span>':'<span>Ⅱ</span><span>Pause</span>';const disabled=!!route.pausedAt;$('#stopBtn').disabled=disabled;$('#multiStopBtn').disabled=disabled;$('#toteBtn').disabled=disabled;$('#driveToolsBtn').disabled=false;$('#stopButtonHint').textContent=`Amazon stop ${route.amazon.nextStopNumber} • tap once when parked`;$('#toteButtonHint').textContent=route.currentToteNumber?`Open Tote ${route.currentToteNumber+1} and mark this spot`:'Mark the start of Tote 1';
-    if(route.driveExperience==='basic')window.RouteHeatBasicDrive?.goDrive();clearInterval(timerId);timerId=setInterval(tickRouteClocks,1000);startHourlyFeedback();if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;getPosition(center);ensureGpsWatch('session');startWriterHeartbeat();drawRoute();renderLive();loadUniversalUndo();saveActiveRoute(true,true,recovered?'route-recovered':'route-started');toast(recovered?'Route restored — all progress recovered':'Route started — drive safe');setTimeout(()=>(($('#driveView').classList.contains('active')?(route?.driveExperience==='basic'?$('#pauseBasicRoute'):$('#driveStopBtn')):$('#routeToggle')))?.focus(),0);
+    if(route.driveExperience==='basic')window.RouteHeatBasicDrive?.goDrive();clearInterval(timerId);timerId=setInterval(tickRouteClocks,1000);startHourlyFeedback();if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;getPosition(center);ensureGpsWatch('session');startWriterHeartbeat();drawRoute();renderLive();loadUniversalUndo();saveActiveRoute(true,true,recovered?'route-recovered':'route-started');toast(recovered?'Route restored — all progress recovered':'Route started — drive safe');setTimeout(()=>(($('#driveView').classList.contains('active')?(route?.driveExperience==='basic'?$('#basicActionsToggle'):$('#driveStopBtn')):$('#routeToggle')))?.focus(),0);
   }
   async function fullerJournalRouteCandidate(localDraft=null){
     if(typeof durableStorage?.recoverySnapshots!=='function')return null;
@@ -2103,21 +2240,37 @@
     const progress=saved=>({stops:saved?.stops?.length||0,track:saved?.track?.length||0,totes:saved?.totes?.length||0,events:(saved?.corrections?.length||0)+(saved?.phases?.length||0),savedAt:Number(saved?.draftSavedAt||saved?.updatedAt||saved?.lastPosition?.timestamp||saved?.stops?.at(-1)?.timestamp||saved?.startedAt)||0});
     const explicitlyReducedAfter=(newer,older)=>{const missing=Math.max(0,(older?.stops?.length||0)-(newer?.stops?.length||0));if(!missing)return false;const olderAt=progress(older).savedAt,newerIds=new Set((newer?.stops||[]).map(stop=>String(stop?.id||'')).filter(Boolean)),missingIds=(older?.stops||[]).map(stop=>String(stop?.id||'')).filter(id=>id&&!newerIds.has(id)),reductions=(newer?.corrections||[]).filter(item=>Number(item?.timestamp)>=olderAt&&['deleted-stop','undo-stop'].includes(String(item?.type))),correctedIds=new Set(reductions.map(item=>String(item?.stopId||'')).filter(Boolean));if(missingIds.length===missing)return missingIds.every(id=>correctedIds.has(id));return new Set(reductions.map(item=>String(item?.stopId||item?.id||item?.timestamp||''))).size>=missing;};
     const better=(candidate,current)=>{if(!current)return true;const a=progress(candidate),b=progress(current);if(a.stops!==b.stops){if(a.stops>b.stops&&explicitlyReducedAfter(current,candidate))return false;return a.stops>b.stops;}if(a.track!==b.track)return a.track>b.track;if(a.totes!==b.totes)return a.totes>b.totes;if(a.events!==b.events)return a.events>b.events;return a.savedAt>b.savedAt;};
-    // The primary mirror and several journal entries often carry the exact same
-    // stop/GPS string. Normalize it once; keep the first (newest) metadata.
-    const journal=[],seenDrafts=new Set();
+    // Keep the winning draft and small compatibility descriptors in memory,
+    // not an independently expanded full GPS track for EVERY checkpoint.
+    const stopKey=stop=>stop?.id?`id:${String(stop.id)}`:Number(stop?.timestamp)>0?`time:${Number(stop.timestamp)}`:'';
+    const describe=(saved,snapshot)=>({id:saved.id,startedAt:saved.startedAt,keys:(saved.stops||[]).map(stopKey),points:saved.track?.length||0,snapshot});
+    const seenDrafts=new Set(),journal=[],unpack=raw=>normalizeRouteData(parseStoredJson(raw,null));
+    let anchor=localDraft&&{id:localDraft.id,startedAt:localDraft.startedAt},chosenSaved=baseline[0]||null,chosenSnapshot=null;
     for(const snapshot of snapshots){
       const raw=snapshot?.values?.[ACTIVE_ROUTE_STORE];if(!raw||seenDrafts.has(raw))continue;seenDrafts.add(raw);
-      const saved=normalizeRouteData(parseStoredJson(raw,null));if(saved?.id&&saved.startedAt&&!saved.endedAt)journal.push({snapshot,saved});
+      const saved=unpack(raw);if(!saved?.id||!saved.startedAt||saved.endedAt)continue;
+      anchor??={id:saved.id,startedAt:saved.startedAt};if(!sameRoute(saved,anchor))continue;
+      journal.push(describe(saved,snapshot));
+      if(better(saved,chosenSaved)){chosenSaved=saved;chosenSnapshot=snapshot;}
     }
-    if(!journal.length)return null;
-    const history=routes().filter(Boolean),anchor=localDraft||journal[0].saved,relevantJournal=journal.filter(item=>sameRoute(item.saved,anchor)),relevantBaseline=baseline.filter(saved=>sameRoute(saved,anchor)),finishedCopies=history.filter(saved=>saved.endedAt&&sameRoute(saved,anchor));if(!relevantJournal.length)return null;let chosenSaved=relevantBaseline[0]||null,chosenSnapshot=null;relevantJournal.forEach(item=>{if(better(item.saved,chosenSaved)){chosenSaved=item.saved;chosenSnapshot=item.snapshot;}});if(!chosenSaved||chosenSaved.endedAt)return null;
+    if(!journal.length||!chosenSaved||chosenSaved.endedAt)return null;
+    const relevantBaseline=baseline.filter(saved=>sameRoute(saved,anchor)),finishedCopies=routes().filter(saved=>saved?.endedAt&&sameRoute(saved,anchor));
     const strongestFinished=finishedCopies.reduce((best,saved)=>better(saved,best)?saved:best,null);if(strongestFinished){const finishedProgress=progress(strongestFinished),unfinishedProgress=progress(chosenSaved);if(explicitlyReducedAfter(strongestFinished,chosenSaved)||finishedProgress.stops>=unfinishedProgress.stops)return null;}
-    const stopKey=stop=>stop?.id?`id:${String(stop.id)}`:Number(stop?.timestamp)>0?`time:${Number(stop.timestamp)}`:'',chosenKeys=new Set((chosenSaved.stops||[]).map(stopKey).filter(Boolean)),compatibleGeometry=saved=>{const keys=(saved.stops||[]).map(stopKey);return sameRoute(saved,chosenSaved)&&keys.length<=(chosenSaved.stops?.length||0)&&(keys.length?keys.every(Boolean)&&keys.every(key=>chosenKeys.has(key)):(saved.stops?.length||0)===(chosenSaved.stops?.length||0));};let richest={saved:chosenSaved,snapshot:chosenSnapshot};[...relevantBaseline.map(saved=>({saved,snapshot:null})),...relevantJournal].forEach(item=>{if(compatibleGeometry(item.saved)&&(item.saved.track?.length||0)>(richest.saved.track?.length||0))richest=item;});
+    const chosenKeys=new Set((chosenSaved.stops||[]).map(stopKey).filter(Boolean)),chosenN=chosenSaved.stops?.length||0;
+    let selected=null,points=chosenSaved.track?.length||0;
+    for(const d of [...relevantBaseline.map(s=>describe(s,null)),...journal]){
+      if(d.points<=points||!sameRoute(d,chosenSaved)||d.keys.length>chosenN)continue;
+      if(d.keys.length?!d.keys.every(k=>k&&chosenKeys.has(k)):chosenN!==0)continue;
+      selected=d;points=d.points;
+    }
+    const richest=selected?{saved:selected.snapshot?unpack(selected.snapshot.values[ACTIVE_ROUTE_STORE]):localDraft,snapshot:selected.snapshot}:{saved:chosenSaved,snapshot:chosenSnapshot};
     let recovered=chosenSaved,geometryRestored=false;if(richest.saved!==chosenSaved&&(richest.saved.track?.length||0)>(chosenSaved.track?.length||0)){recovered=normalizeRouteData(JSON.parse(JSON.stringify(chosenSaved)));recovered.track=JSON.parse(JSON.stringify(richest.saved.track||[]));recovered.trackBreakTimes=JSON.parse(JSON.stringify(richest.saved.trackBreakTimes||[]));if(Array.isArray(richest.saved.trackBreaks))recovered.trackBreaks=JSON.parse(JSON.stringify(richest.saved.trackBreaks));recovered.recordedDistanceMeters=Math.max(Number(recovered.recordedDistanceMeters)||0,Number(richest.saved.recordedDistanceMeters)||0);const richStops=new Map((richest.saved.stops||[]).map(stop=>[stopKey(stop),stop]));recovered.stops.forEach(stop=>{const match=richStops.get(stopKey(stop)),index=Number(match?.trackIndex);if(Number.isInteger(index)&&index>=0)stop.trackIndex=index;});geometryRestored=true;}
-    const strongestBaseline=relevantBaseline.reduce((best,saved)=>better(saved,best)?saved:best,null),progressImproved=chosenSnapshot&&better(chosenSaved,strongestBaseline);if(!progressImproved&&!geometryRestored)return null;const checkpoint=chosenSnapshot||richest.snapshot||relevantJournal.at(-1)?.snapshot;recovered.recoveryCheckpoint={sequence:Number(checkpoint?.sequence)||0,reason:geometryRestored?'progress plus richest GPS checkpoint':String(checkpoint?.reason||'device checkpoint'),committedAt:Number(checkpoint?.committedAt)||progress(recovered).savedAt};return recovered;
+    const strongestBaseline=relevantBaseline.reduce((best,saved)=>better(saved,best)?saved:best,null),progressImproved=chosenSnapshot&&better(chosenSaved,strongestBaseline);if(!progressImproved&&!geometryRestored)return null;const checkpoint=chosenSnapshot||richest.snapshot||journal.at(-1)?.snapshot;recovered.recoveryCheckpoint={sequence:Number(checkpoint?.sequence)||0,reason:geometryRestored?'progress plus richest GPS checkpoint':String(checkpoint?.reason||'device checkpoint'),committedAt:Number(checkpoint?.committedAt)||progress(recovered).savedAt};return recovered;
   }
   async function offerRouteRecovery(){
+    // Remember what the prompt describes. Never write that snapshot if a second
+    // window moved on (or finished) while this question sat on screen.
+    recoveryMirror=localStorage.getItem(ACTIVE_ROUTE_STORE);recoveryChecksum=(await durableStorage?.activeSnapshot?.())?.checksum??null;
     const localDraft=readActiveRoute(),journalDraft=await fullerJournalRouteCandidate(localDraft),savedDraft=localDraft;
     const progress=saved=>[saved?.stops?.length||0,saved?.track?.length||0,saved?.totes?.length||0],journalWins=journalDraft&&(!savedDraft||progress(journalDraft).some((value,index)=>value>progress(savedDraft)[index]&&progress(journalDraft).slice(0,index).every((prior,priorIndex)=>prior===progress(savedDraft)[priorIndex]))),saved=journalWins?journalDraft:savedDraft;
     if(!saved)return;
@@ -2127,23 +2280,38 @@
     $('#recoveryTitle').textContent=journalWins?`Recover all ${saved.stops.length} stops?`:'Resume your route?';
     $('#recoveryCopy').textContent=journalWins?'RouteHeat found a fuller unfinished checkpoint, including its saved GPS trail. Compare the count and save time before choosing.':'RouteHeat found an unfinished route saved on this device. Cloud connection is not required to resume it.';
     $('#recoverySummary').innerHTML=`<div><span>STARTED</span><b>${timeLabel(saved.startedAt)}</b></div><div><span>STOPS / LOC.</span><b>${saved.stops.length} / ${locations}</b></div><div><span>GPS POINTS</span><b>${saved.track?.length||0}</b></div><div><span>LAST SAVED</span><b>${timeLabel(savedAt)}</b></div>`;
-    $('#discardRecovery').textContent=journalWins?'Keep current copy':'Discard draft';
+    $('#discardRecovery').textContent=journalWins?'Keep current copy':'Discard draft…';
     $('#resumeRecovery').textContent=journalWins?`Recover ${saved.stops.length} stops`:'Resume route';
     $('#recoveryModal').classList.add('open');$('#recoveryModal').setAttribute('aria-hidden','false');
   }
-  function resumeRecoveredRoute(forceWriter=false){
-    if(!pendingRecoveryRoute)return;
-    const saved=pendingRecoveryRoute;
-    if(!claimRouteWriter(saved.id,forceWriter)){openWriterConflict(()=>resumeRecoveredRoute(true),saved.id);return;}
-    if(routes().some(item=>String(item.id)===String(saved.id)))saved.reopenedForRescue=true;
-    route=saved;latestActiveRaw=JSON.stringify(saved);durableActiveRaw=latestActiveRaw;writeActiveRouteLocal(latestActiveRaw);pendingRecoveryRoute=null;pendingRecoverySource='active';startRouteSession(true,true);
+  async function freshRecoveryClaim(saved){
+    if(!await claimRecoveryWriter(saved.id)){openWriterConflict(null,saved.id);return false;}
+    const state=await durableStorage?.activeSnapshot?.(),lease=readRouteWriter();
+    if(lease?.tabId!==TAB_ID||lease.token!==writerToken){openWriterConflict(null,saved.id);return false;}
+    if(recoveryMirror!==localStorage.getItem(ACTIVE_ROUTE_STORE)||recoveryChecksum!==(state?.checksum??null)){reloadLatestDraft();return false;}
+    return true;
+  }
+  async function resumeRecoveredRoute(){
+    if(!pendingRecoveryRoute||recoveryBusy)return;
+    recoveryBusy=true;const saved=pendingRecoveryRoute;
+    try{if(!await freshRecoveryClaim(saved))return;
+      if(routes().some(item=>String(item.id)===String(saved.id)))saved.reopenedForRescue=true;
+      route=saved;pendingRecoveryRoute=null;pendingRecoverySource='active';recoveryMirror=null;startRouteSession(true,true);
+    }catch{toast('Could not verify the current draft. Keep this window open and retry while parked.');}finally{recoveryBusy=false;}
   }
   async function discardRecoveredRoute(){
+    if(!pendingRecoveryRoute||recoveryBusy)return;
     const journalRecovery=pendingRecoverySource==='journal',discardedRouteId=pendingRecoveryRoute?.id,keptStops=Math.max(0,...routes().map(saved=>saved.stops?.length||0));
+    if(!journalRecovery&&!window.confirm('Discard the unfinished '+pendingRecoveryRoute.stops.length+'-stop route on this device? Cancel to keep it.'))return;
+    recoveryBusy=true;
+    try{
+    if(!journalRecovery&&!await freshRecoveryClaim(pendingRecoveryRoute))return;
     pendingRecoveryRoute=null;pendingRecoverySource='active';
-    if(!journalRecovery){clearActiveRoute(true);try{await flushActiveCommit(null,'active-route-discarded',false);await durableStorage?.discardActiveCheckpoints?.(discardedRouteId);}catch{}}
+    if(!journalRecovery){clearTimeout(activeSaveTimer);latestActiveRaw=null;durableActiveRaw=null;localStorage.removeItem(ACTIVE_ROUTE_STORE);await flushActiveCommit(null,'active-route-discarded',false);await durableStorage?.discardActiveCheckpoints?.(discardedRouteId);clearUniversalUndo();releaseRouteWriter();}
+    recoveryMirror=null;
     $('#recoveryModal').classList.remove('open');$('#recoveryModal').setAttribute('aria-hidden','true');
     toast(journalRecovery?`Current ${keptStops}-stop copy kept`:'Unfinished route discarded');
+    }catch{toast('Discard was not confirmed. Reopen while parked to check the protected draft.');}finally{recoveryBusy=false;}
   }
 
   function renderRouteContextTags(){
@@ -2183,12 +2351,13 @@
     const now=Date.now(),id=presetId||`rh-${now}`;if(!claimRouteWriter(id,forceWriter)){openWriterConflict(()=>startRoute(true,id),id);return;}const familyHint=familyPrediction?{id:familyPrediction.family.id,name:familyDisplayName(familyPrediction.family),confidence:familyPrediction.confidence}:null,areaHint=deliveryAreaMatch(lastKnownPosition)?.area,baseline=toteAssistantBaseline(familyPrediction?.confidence>=.58?familyPrediction.family.id:null),nextAmazonStop=Math.max(1,(intake?.stopsSuccessful||0)+1);route={schemaVersion:4,revision:0,updatedAt:now,id,startedAt:now,endedAt:null,stops:[],totes:[],track:[],trackBreakTimes:[],breakTrackOnNextPoint:false,lastPosition:null,paceGoal,plannedStops,totalPackages,packageCountComplete:totalPackages!=null,pauses:[],pausedAt:null,milestones:[],corrections:[],amazon:{nextStopNumber:nextAmazonStop,summary:intake},currentToteNumber:0,phases:[{id:'phase-main',type:'original',label:'Original route',startedAt:now,endedAt:null,startStopIndex:0,endStopIndex:null,plannedStopsAdded:plannedStops,packagesAdded:totalPackages}],ghostSettings,familyHint,ghostRun:selectGhostSnapshot(plannedStops,id,{...ghostSettings,paceGoal,areaId:areaHint?.id||null,familyId:familyPrediction?.confidence>=.58?familyPrediction.family.id:null}),readinessAtStart:renderRouteReadiness(),contextTags:[...selectedContextTags],autoDetector:{version:1,mode:autoMode},autoDetectionSession:null,autoDetectionLog:[],autoSuggestions:[],connectionSamples:[],deliveryFeedback:{version:1,lastShownStop:0,lastShownAt:0,nextStop:4+stableHash(`${id}:feedback`)%3},toteAssistant:{version:1,baselineStopsPerTote:baseline.stops,sampleRoutes:baseline.samples,scope:baseline.scope,startedAt:now},forecastSnapshots:[],gpsDiagnostics:{version:1,acceptedFixes:0,rejectedWeakFixes:0,rejectedOutlierFixes:0,gapCount:0,longestGapMs:0,lastFixAt:0},timeZoneOffsetMinutes:new Date(now).getTimezoneOffset()};pendingRouteIntake=null;captureForecastSnapshot(route,'start',now,true);queueDurableCommit('route-start-settings');startRouteSession(true,false);
   }
   function togglePause(){ if(!route||!ensureRouteWriter())return;window.RouteHeatBasicDetection?.reset(route);hideDeliveryFeedback();cancelRouteConnectionProbe();window.RouteHeatDelays?.suspend(route); if(route.pausedAt){const now=Date.now();route.pauses.push({startedAt:route.pausedAt,endedAt:now});route.pausedAt=null;route.breakTrackOnNextPoint=true;liveTraceLine=null;$('#pauseBtn').innerHTML='<span>Ⅱ</span><span>Pause</span>';$('#routeTitle').textContent=routeRescuePhases(route).length?'Rescue in progress':'Route in progress';$('#stopBtn').disabled=false;$('#multiStopBtn').disabled=false;$('#toteBtn').disabled=false;resetDetector();toast('Route resumed');}else{route.pausedAt=Date.now();$('#pauseBtn').innerHTML='<span>▶</span><span>Resume</span>';$('#routeTitle').textContent='On break';$('#stopBtn').disabled=true;$('#multiStopBtn').disabled=true;$('#toteBtn').disabled=true;resetDetector();delete route.autoServiceSession;renderAutoMultiArm();toast(preparedStopMode()?'Pace timer paused · prepared stop kept':'Pace timer paused · multi-location arming cleared');}touchRoute(route);saveActiveRoute(true,true,route.pausedAt?'route-paused':'route-resumed');renderLive();}
-  function askFinish(){ const modal=$('#confirmModal');if(!modal.classList.contains('open')){const active=document.activeElement,toggle=$('#driveActionsToggle');confirmReturnFocus=active===$('#driveFinishBtn')&&toggle&&!toggle.hidden?toggle:active;}modal.classList.add('open');modal.setAttribute('aria-hidden','false');setTimeout(()=>$('#cancelFinish').focus(),0); }
+  function askFinish(){ const modal=$('#confirmModal');if(!modal.classList.contains('open')){const active=document.activeElement,toggle=active===$('#finishBasicRoute')?$('#basicActionsToggle'):active===$('#driveFinishBtn')?$('#driveActionsToggle'):null;confirmReturnFocus=toggle&&!toggle.hidden?toggle:active;}modal.classList.add('open');modal.setAttribute('aria-hidden','false');setTimeout(()=>$('#cancelFinish').focus(),0); }
   function closeFinishConfirmation(restoreFocus=true){const modal=$('#confirmModal'),focus=confirmReturnFocus;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');confirmReturnFocus=null;if(restoreFocus&&focus?.isConnected&&focus.getClientRects().length)setTimeout(()=>focus.focus(),0);}
   function finishRecordHighlights(saved,previous){if(!previous.length)return[{icon:'◆',label:'First saved workday',value:`${saved.stops.length} stops`,detail:'Your RouteHeat story starts here'}];const duration=activeMs(saved,saved.endedAt||Date.now()),currentPackages=routePackageStats(saved),current={stops:saved.stops.length,locations:routeLocations(saved),packages:currentPackages.total,pace:saved.stops.length&&duration?pace(duration/saved.stops.length):0,hour:fastestHour(saved.stops).count,load:workloadScore(saved).score,distance:trackDistance(saved)},prior={stops:Math.max(0,...previous.map(item=>item.stops?.length||0)),locations:Math.max(0,...previous.map(routeLocations)),packages:Math.max(-1,...previous.map(item=>{const stats=routePackageStats(item);return stats.complete&&stats.total!=null?stats.total:-1;})),pace:Math.max(0,...previous.map(item=>{const ms=activeMs(item,item.endedAt||Date.now());return item.stops?.length&&ms?pace(ms/item.stops.length):0;})),hour:Math.max(0,...previous.map(item=>fastestHour(item.stops||[]).count)),load:Math.max(0,...previous.map(item=>workloadScore(item).score)),distance:Math.max(0,...previous.map(trackDistance))},items=[{key:'stops',icon:'✓',label:'Most stops',value:`${current.stops} stops`,detail:'New single-route record'},{key:'locations',icon:'◎',label:'Most locations',value:`${current.locations} locations`,detail:'New delivery-location record'},{key:'packages',icon:'▣',label:'Highest complete package count',value:current.packages==null?'—':`${current.packages} packages`,detail:'New fully entered package record',known:current.packages!=null&&currentPackages.complete},{key:'pace',icon:'⚡',label:'Fastest route pace',value:`${current.pace.toFixed(1)}/hr`,detail:'New overall pace record',known:saved.stops.length>=5},{key:'hour',icon:'ϟ',label:'Fastest rolling hour',value:`${current.hour} stops`,detail:'New rolling-hour record'},{key:'load',icon:'◇',label:'Highest Route Load',value:String(current.load),detail:'New workload record'},{key:'distance',icon:'≋',label:'Longest recorded trail',value:formatDistance(current.distance),detail:'New GPS distance record',known:current.distance>0}];return items.filter(item=>item.known!==false&&current[item.key]>prior[item.key]+(item.key==='pace'?.05:0)).slice(0,5);}
   async function finishRoute(){
-    if(!route||!ensureRouteWriter())return;routeFinishing=true;clearTimeout(activeSaveTimer);activeSaveTimer=null;clearInterval(hourlyFeedbackTimer);hourlyFeedbackTimer=null;cancelRouteConnectionProbe();hideDeliveryFeedback();void primeAudio();const finishButton=$('#confirmFinish');if(finishButton){finishButton.disabled=true;finishButton.textContent='Protecting route…';}
+    if(!route||!ensureRouteWriter())return;const lease=readRouteWriter();try{localStorage.setItem(WRITER_STORE,JSON.stringify({...lease,finishing:true,updatedAt:Date.now()}));}catch{}routeFinishing=true;clearTimeout(activeSaveTimer);activeSaveTimer=null;clearInterval(hourlyFeedbackTimer);hourlyFeedbackTimer=null;cancelRouteConnectionProbe();hideDeliveryFeedback();void primeAudio();const finishButton=$('#confirmFinish');if(finishButton){finishButton.disabled=true;finishButton.textContent='Protecting route…';}
     const unfinished=cloneRouteData(route),unfinishedRaw=serializeActiveRoute(unfinished);latestActiveRaw=unfinishedRaw;durableActiveRaw=unfinishedRaw;const activeMirrorSaved=writeActiveRouteLocal(unfinishedRaw);let intentResult=null,intentError=null;try{intentResult=await flushDurableCommit('route-finish-intent',{[ACTIVE_ROUTE_STORE]:unfinishedRaw},true);}catch(error){intentError=error;}if(!activeMirrorSaved&&intentResult?.committed!==true){routeFinishing=false;setDurableStorageStatus({state:'error',message:'Finish paused · the active route remains open with its earlier verified checkpoint'});if(finishButton){finishButton.disabled=false;finishButton.textContent='Finish route';}toast('Finish paused · keep RouteHeat open and retry while parked');return;}if(intentError)setDurableStorageStatus({state:'degraded',message:'Live route mirror verified · device journal needs storage attention'});
+    if(!ownsRouteForWrite()){routeFinishing=false;reloadLatestDraft();return;}
     const endedAt=Date.now();if(route.pausedAt){route.pauses.push({startedAt:route.pausedAt,endedAt});route.pausedAt=null;}route.endedAt=endedAt;const phase=currentRoutePhase(route);if(phase&&!phase.endedAt){phase.endedAt=endedAt;phase.endStopIndex=route.stops.length;}delete route.reopenedForRescue;delete route.autoServiceSession;delete route.autoDetectionSession;delete route.autoDepartureGuard;compactTrack(route);resequenceRoute(route);route.forecastOutcome=forecastReportData(route);route.routeQuality=routeQualityData(route);touchRoute(route,true);const finishedRoute=route,all=routes().filter(saved=>String(saved.id)!==String(finishedRoute.id)),records=finishRecordHighlights(finishedRoute,all),awardsBeforeFinish=awardSnapshot(all),alreadyCelebrated=new Set(finishedRoute.milestones||[]);all.unshift(finishedRoute);const finishedRaw=JSON.stringify(all);let durableFinish=false,durableFinishError=null,localResult=null;
     try{localResult=replaceActiveDraftWithFinishedHistory(all,unfinishedRaw);}catch(error){localResult={saved:false,error};}try{const durableResult=await flushDurableCommit('route-finished',{[STORE]:finishedRaw,[ACTIVE_ROUTE_STORE]:null},false);durableFinish=durableResult?.committed===true;}catch(error){durableFinishError=error;}const localMirrorComplete=!!(localResult?.saved&&!(localResult.trimmedRoutes||localResult.trimmedSnapshots||localResult.trimmedConnections)),localSavedHistory=parseStoredJson(localResult?.raw,[]),localFinishedCopy=Array.isArray(localSavedHistory)?localSavedHistory.find(saved=>String(saved?.id||'')===String(finishedRoute.id)):null,localRouteFinish=!!(localFinishedCopy?.endedAt&&(localFinishedCopy.stops?.length||0)>=finishedRoute.stops.length&&localFinishedCopy.localMirrorTrackOmitted!==true);if(!localRouteFinish&&!durableFinish){routeFinishing=false;route=normalizeRouteData(unfinished);latestActiveRaw=unfinishedRaw;durableActiveRaw=unfinishedRaw;if(localResult&&Object.prototype.hasOwnProperty.call(localResult,'previousRoutesRaw')){try{if(localResult.previousRoutesRaw==null)localStorage.removeItem(STORE);else localStorage.setItem(STORE,localResult.previousRoutesRaw);}catch{}}writeActiveRouteLocal(unfinishedRaw);void flushActiveCommit(unfinishedRaw,'route-finish-rollback',true).catch(()=>{});closeFinishConfirmation();if(finishButton){finishButton.disabled=false;finishButton.textContent='Finish route';}setDurableStorageStatus({state:'error',message:'Finish paused · your active route and full GPS trail were kept'});toast('Finish paused · your active route and GPS trail were kept');return;}
     let cleanupError=null;try{if(!durableFinish&&durableStorage?.backend==='indexedDB')await flushActiveCommit(null,'route-finished-active-clear',false);await durableStorage?.discardActiveCheckpoints?.(finishedRoute.id);}catch(error){cleanupError=error;}durableHistoryRaw=localMirrorComplete?null:finishedRaw;latestActiveRaw=null;durableActiveRaw=null;try{localStorage.removeItem(ACTIVE_ROUTE_STORE);}catch{}const protectedBy=durableFinish&&localResult?.saved?'device journal + local mirror':durableFinish?'device journal':'full current-route mirror';setDurableStorageStatus({state:durableFinishError||cleanupError?'degraded':'saved',backend:durableStorage?.backend||'localStorage',message:`${finishedRoute.stops.length} stops saved in the ${protectedBy} · cloud can sync later`});const finishAwards=newAwardsBetween(awardsBeforeFinish,awardSnapshot(all)).filter(badge=>!alreadyCelebrated.has(`award-${badge.id}`));clearActiveRoute(true);routeFinishing=false;window.dispatchEvent(new CustomEvent('routeheat:route-saved',{detail:{route:finishedRoute}}));
@@ -2208,7 +2377,10 @@
     packageUsesLargeType=rootPx()>=20;
     const update=px=>{if(!Number.isFinite(px)||px<=0)return;const large=px>=20;if(large!==packageUsesLargeType){packageUsesLargeType=large;renderPackageControls();}};
     if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(([entry])=>update(entry?.contentRect.width));observer.observe(probe);}
-    else window.addEventListener('resize',()=>update(rootPx()),{passive:true});
+    // After a text-size/viewport change, the browser can deliver the rem
+    // observer *after* the next input. Resolve the accessibility fallback on
+    // the resize event too; unchanged sizes do not cause a panel render.
+    window.addEventListener('resize',()=>update(rootPx()),{passive:true});
   }
   function preparedStopMode(){return driveAppearance.countPackages===true&&driveAppearance.stopEntryMode==='prepare';}
   function preparedStopCounts(){return window.RouteHeatPackages?.prepared(route)||{packageCount:1,locationCount:1};}
@@ -2563,7 +2735,7 @@
     nextPanelRefresh=performance.now()+10000;
     if(liveMapVisible()&&liveMapDirty)drawRoute();
     if(window.RouteHeatDelays)renderLongStopReasonPrompt();
-    const count=route?.stops.length||0, locations=routeLocations(route), packages=routePackageStats(route), elapsed=route?activeMs(route):0, last=route?.stops.at(-1), eta=route?etaEstimate(route):null, coach=smartCoachInsight(route,eta);
+    const count=route?.stops.length||0, locations=liveMapVisible()?routeLocations(route):0, packages=liveMapVisible()?routePackageStats(route):null, elapsed=route?activeMs(route):0, last=route?.stops.at(-1), eta=route?etaEstimate(route):null, coach=smartCoachInsight(route,eta);
     if(liveMapVisible()){
     $('#stopCount').textContent=count; $('#routeTime').textContent=`${formatDuration(elapsed)} active time`; $('#overallPace').textContent=route&&count?pace(elapsed/count).toFixed(1):'—';
     $('#segmentPace').textContent=last?pace(last.segmentMs).toFixed(1):'—'; $('#segmentTime').textContent=last?`${formatDuration(last.segmentMs).slice(3)} segment`:'Complete a stop';
@@ -2676,7 +2848,7 @@
     const delivered=window.RouteHeatPackages?.summary(route);
     lastDriveProgressSnapshot={routeId:route?.id??null,active,count,locations,planned,remaining,packages,delivered,rawProgress,barProgress};
     paintDriveProgress(lastDriveProgressSnapshot);
-    const stopButton=$('#driveStopBtn'),stopDisabled=!active||paused,nextStop=active?route.amazon.nextStopNumber:1;$('#driveStartBtn').hidden=active;$('#driveToolsBtn').disabled=!active;stopButton.disabled=stopDisabled;stopButton.setAttribute('aria-label',!active?'Stop complete. Start a route first.':paused?'Stop complete unavailable while route is paused.':`Stop complete. Next is Amazon stop ${nextStop}. Current pace ${actual?actual.toFixed(1):'not yet available'} stops per hour.`);$('#driveMultiStopBtn').disabled=stopDisabled;$('#driveToteBtn').disabled=stopDisabled;$('#drivePauseBtn').disabled=!active;$('#driveFinishBtn').disabled=!active;$('#drivePauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause';$('#driveStopHint').textContent=!active?'Start your route first':paused?'Route paused':route?.autoServiceSession?`${armedMultiLocationCount()} locations armed · tap for manual save`:`Tap once · Amazon stop ${nextStop}`;renderToteControls(true);$('#driveView').dataset.routeState=!active?'idle':paused?'paused':'active';paintPaceInstrument(elapsed,packages);if($('#driveProRemaining'))$('#driveProRemaining').textContent=!active?'READY':remaining?`${remaining} LEFT`:'GOAL MET';if($('#driveProFinish'))$('#driveProFinish').textContent=active?(eta?.label||'LEARNING'):'NO ETA';renderGhostRun();renderAutoMultiArm();renderDriveFacts();renderDriveExtraReadings(packages,eta,delivered);renderStopClock();
+    const stopButton=$('#driveStopBtn'),stopDisabled=!active||paused,nextStop=active?route.amazon.nextStopNumber:1;$('#driveStartBtn').hidden=active;$('#driveToolsBtn').disabled=!active;stopButton.disabled=stopDisabled;stopButton.setAttribute('aria-label',!active?'Stop complete. Start a route first.':paused?'Stop complete unavailable while route is paused.':`Stop complete. Next is Amazon stop ${nextStop}. Current pace ${actual?actual.toFixed(1):'not yet available'} stops per hour.`);$('#driveMultiStopBtn').disabled=stopDisabled;$('#driveToteBtn').disabled=stopDisabled;$('#drivePauseBtn').disabled=!active;$('#driveFinishBtn').disabled=!active;$('#drivePauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause';$('#driveStopHint').textContent=!active?'Start your route first':paused?'Route paused':route?.autoServiceSession?`${armedMultiLocationCount()} locations armed · tap for manual save`:`Tap once · Amazon stop ${nextStop}`;renderToteControls(true);$('#driveView').dataset.routeState=!active?'idle':paused?'paused':'active';paintPaceInstrument(elapsed,packages);if($('#driveProRemaining'))$('#driveProRemaining').textContent=!active?'READY':remaining?`${remaining} LEFT`:'GOAL MET';if($('#driveProFinish'))$('#driveProFinish').textContent=active?(eta?.label||'LEARNING'):'NO ETA';if(ghostExpanded||driveAppearance.cards.includes('ghost'))renderGhostRun();renderAutoMultiArm();renderDriveFacts();renderDriveExtraReadings(packages,eta,delivered);renderStopClock();
   }
 
   function openDeleteConfirmation(id){const saved=routes().find(r=>String(r.id)===String(id));if(!saved)return;pendingDeleteId=String(id);$('#deleteRouteSummary').textContent=`${dateLabel(saved.startedAt)} · ${saved.stops.length} stop${saved.stops.length===1?'':'s'}`;$('#deleteModal').classList.add('open');$('#deleteModal').setAttribute('aria-hidden','false');setTimeout(()=>$('#cancelDelete').focus(),0);}
@@ -2804,7 +2976,7 @@
   function closeAwardDetail(restoreFocus=true){const modal=$('#awardDetailModal'),id=modal.dataset.awardId;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');if(restoreFocus&&id)setTimeout(()=>document.querySelector(`#awardsBadges [data-award-id="${id}"]`)?.focus(),0);}
   function closeAwards(){closeRankRoadmap(false);closeAwardDetail(false);$('#awardsModal').classList.remove('open');$('#awardsModal').setAttribute('aria-hidden','true');document.body.classList.remove('modal-scroll-locked');const returnFocus=awardsReturnFocus?.isConnected?awardsReturnFocus:$('#awardsPreview');returnFocus?.focus();awardsReturnFocus=null;}
   async function shareAwards(){const snapshot=awardSnapshot(),text=`RouteHeat ${snapshot.rankTitle} · Level ${snapshot.level}\n${snapshot.unlocked.length} of ${snapshot.badges.length} badges · ${snapshot.stats.totalRoutes} routes · ${snapshot.stats.totalStops} stops · ${snapshot.stats.totalLocations} delivery locations · best pace ${snapshot.stats.bestRoutePace?snapshot.stats.bestRoutePace.toFixed(1):'—'}/hr`;try{if(navigator.share)await navigator.share({title:'My RouteHeat awards',text});else{await navigator.clipboard.writeText(text);toast('Achievement summary copied');}}catch(error){if(error?.name!=='AbortError')toast('Could not share achievements');}}
-  function historyMetricSnapshot(routeData){const ms=activeMs(routeData,routeData.endedAt||Date.now()),locations=routeLocations(routeData),packages=routePackageStats(routeData),intervals=stopIntervalStats(routeData),points=trackPointSlots(routeData).filter(Boolean),distance=points.length>1?trackDistance(routeData):null,routePace=routeData.stops.length&&ms?pace(ms/routeData.stops.length):null;return{route:routeData,startedAt:Number(routeData.startedAt)||0,endedAt:Number(routeData.endedAt)||0,stops:routeData.stops.length,locations,packages,load:workloadScore(routeData),active:ms,distance,pace:routePace,intervals,rescues:routeRescuePhases(routeData).length};}
+  function historyMetricSnapshot(routeData){const ms=activeMs(routeData,routeData.endedAt||Date.now()),locations=routeLocations(routeData),packages=routePackageStats(routeData),intervals=stopIntervalStats(routeData),points=trackPointSlots(routeData),first=points.findIndex(Boolean),distance=first>=0&&points.some((p,i)=>i>first&&p)?trackDistance(routeData,points):null,routePace=routeData.stops.length&&ms?pace(ms/routeData.stops.length):null;return{route:routeData,startedAt:Number(routeData.startedAt)||0,endedAt:Number(routeData.endedAt)||0,stops:routeData.stops.length,locations,packages,load:workloadScore(routeData),active:ms,distance,pace:routePace,intervals,rescues:routeRescuePhases(routeData).length};}
   const HISTORY_SORT_LABELS={newest:'Newest first',oldest:'Oldest first',stops:'Most stops',locations:'Most locations',packages:'Most planned packages',load:'Highest load',active:'Longest active time',distance:'Most recorded distance',fastest:'Fastest pace',slowest:'Slowest pace',interval:'Shortest median interval',rescues:'Most rescues'};
   function sortHistorySnapshots(items,mode){
     const compareKnown=(first,second,read,direction=-1,known=value=>Number.isFinite(value))=>{const a=read(first),b=read(second),aKnown=known(a),bKnown=known(b);if(aKnown!==bKnown)return aKnown?-1:1;if(!aKnown)return 0;return(a-b)*direction;},tie=(first,second)=>second.startedAt-first.startedAt||second.endedAt-first.endedAt||String(first.route.id).localeCompare(String(second.route.id));
@@ -3012,10 +3184,10 @@
     if(summaryApi)groups.forEach((items,key)=>{if(key.startsWith(`${historyCalendarMonthKey}-`))summaries.set(key,summaryApi.summarize(items.map(item=>item.route),{activeMs,packageStats:routePackageStats,rescueEntries:completedRescueEntries,delaySummary:window.RouteHeatDelays?.summary,atmosphereModule:window.RouteHeatAtmosphere}));});
     const label=$('#historyCalendarLabel');
     if(label)label.textContent=new Intl.DateTimeFormat([],{month:'long',year:'numeric'}).format(first);
-    const cells=[];
+    const cells=[],dateFormat=new Intl.DateTimeFormat([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});
     for(let blank=0;blank<first.getDay();blank++)cells.push('<span class="history-calendar-blank" aria-hidden="true"></span>');
     for(let day=1;day<=days;day++){
-      const key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,items=groups.get(key)||[],stops=items.reduce((sum,item)=>sum+item.stops,0),selected=historyCalendarSelectedKey===key,fullDate=new Intl.DateTimeFormat([],{weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date(year,month-1,day));
+      const key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,items=groups.get(key)||[],stops=items.reduce((sum,item)=>sum+item.stops,0),selected=historyCalendarSelectedKey===key,fullDate=items.length?dateFormat.format(new Date(year,month-1,day)):'';
       if(items.length){const summary=summaries.get(key),routeLabel=`${fullDate}, ${stops} stops, ${items.length} saved route${items.length===1?'':'s'}`;cells.push(summary?summaryApi.tileHtml(summary,day,{key,selected,fullDate}):`<button type="button" class="history-calendar-day has-route${selected?' selected':''}" data-history-day="${key}" aria-pressed="${selected}" aria-label="${escapeHtml(routeLabel)}"><span>${day}</span><b>${stops}</b><small>${items.length>1?`${items.length} routes`:'stops'}</small></button>`);}
       else cells.push(`<span class="history-calendar-day no-route" aria-hidden="true"><span>${day}</span><i></i></span>`);
     }
@@ -3036,8 +3208,8 @@
     if(!item){item=historyMetricSnapshot(saved);historyDisplayMetrics.set(saved,item);}
     return item;
   }
-  let historyPanelEpoch=0,historyPanelFrame=0;
-  function cancelHistoryPanels(){historyPanelEpoch++;cancelAnimationFrame(historyPanelFrame);historyPanelFrame=0;}
+  let historyPanelEpoch=0,historyPanelFrame=0,historyPanelObserver=null;
+  function cancelHistoryPanels(){historyPanelEpoch++;cancelAnimationFrame(historyPanelFrame);historyPanelFrame=0;historyPanelObserver?.disconnect();historyPanelObserver=null;}
   function renderHistory(fromTab=false){
     // History navigation always renders after making this view active.
     if(!$('#historyView').classList.contains('active'))return;
@@ -3048,14 +3220,26 @@
     cancelHistoryPanels();
     if(window.RouteHeatDelays&&$('.history-delay-patterns')?.open)renderLongStopReasonReport(all,'#historyDelayReasons');
     const panels=[()=>renderWeeklyRecap(snapshots,all),()=>renderRescueStats(all),()=>renderStoryPreviews(all),()=>renderAwardsPreview(all),()=>renderToteAnalytics(all)];
-    if(fromTab===true){
-      const epoch=historyPanelEpoch;
-      function next(){
+    // The calendar and latest routes lead this screen. Don't calculate awards,
+    // stories, etc. during the driver's first taps when they are screens away.
+    // The recap is initially hidden, so observe its visible preceding anchor.
+    const epoch=historyPanelEpoch,ready=[];
+    function queue(paint){
+      ready.push(paint);
+      if(!historyPanelFrame)historyPanelFrame=requestAnimationFrame(function next(){
+        historyPanelFrame=0;
         if(epoch!==historyPanelEpoch||!$('#historyView').classList.contains('active'))return;
-        panels.shift()?.();historyPanelFrame=panels.length?requestAnimationFrame(next):0;
-      }
-      historyPanelFrame=requestAnimationFrame(next);
-    }else panels.forEach(paint=>paint());
+        ready.shift()?.();if(ready.length)historyPanelFrame=requestAnimationFrame(next);
+      });
+    }
+    if('IntersectionObserver' in window){
+      const targets=['#historyCalendarSelection','#rescueStats','.story-studio','#awardsPreview','#toteAnalytics'],jobs=new Map(targets.map((key,i)=>[$(key),panels[i]]));
+      historyPanelObserver=new IntersectionObserver((entries,observer)=>{
+        if(epoch!==historyPanelEpoch)return;
+        entries.forEach(entry=>{if(entry.isIntersecting&&jobs.has(entry.target)){const paint=jobs.get(entry.target);jobs.delete(entry.target);observer.unobserve(entry.target);queue(paint);}});
+      },{rootMargin:'220px 0px'});
+      jobs.forEach((paint,anchor)=>{if(anchor)historyPanelObserver.observe(anchor);else queue(paint);});
+    }else panels.forEach(queue);
     renderHistoryTimeline(snapshots);
     if(!$('#historyArchive')?.open){$('#historyList').replaceChildren();return;}
     const list=$('#historyList'); if(!all.length){list.innerHTML='<div class="recent-card empty-state"><div class="empty-icon">▥</div><p>Finished routes will be saved here on this device.</p></div>';return;}if(!visible.length){list.innerHTML='<div class="recent-card empty-state"><div class="empty-icon">⌖</div><p>No saved routes match this Delivery Area filter.</p></div>';return;}
@@ -3476,7 +3660,7 @@
   function renderHeatMap(){
     zoneMap?.closePopup?.();
     const mode=HEAT_MODES.has(heatMode)?heatMode:'density',index=buildHeatIndex(intelligenceHistory());heatMode=mode;removeDensityHeatLayer();populateHeatDeliveryAreaFilter();syncHeatFamilyOptions(index);syncHeatFilterControls();renderDeliveryAreaMapLegend();
-    const dataset=buildHeatDataset(index,heatFilters),filtered=dataset.routes,zones=dataset.zones,points=dataset.points,profile=heatDetailProfile(dataset),mapped=points.reduce((sum,stop)=>sum+stopLocations(stop),0),maxCount=zones.reduce((maximum,zone)=>Math.max(maximum,zone.locations),1),visitClusters=dataset.visitClusters,lifetimePace=dataset.pace,toteClusters=buildToteChangeClusters(filtered);
+    const dataset=buildHeatDataset(index,heatFilters),filtered=dataset.routes,zones=dataset.zones,points=dataset.points,profile=heatDetailProfile(dataset),mapped=points.reduce((sum,stop)=>sum+stopLocations(stop),0),maxCount=zones.reduce((maximum,zone)=>Math.max(maximum,zone.locations),1),visitClusters=dataset.visitClusters,lifetimePace=dataset.pace,toteClusters=mode==='totes'?buildToteChangeClusters(filtered):[];
     updateMostDeliveredHeatMap(dataset);
     const packageTotals=window.RouteHeatPackageInsights.summarize(filtered,{includeHours:false}),packageSurface=mode==='packages'?window.RouteHeatPackageInsights.mapSurface(filtered,{maxBins:profile.mode==='lite'?320:800}):null;
     const stopTimeSurface=mode==='stoptime'?buildStopTimeSurface(filtered,profile):null,connectionSurface=mode==='connection'?buildConnectionSurface(filtered,profile):null,showHotspotUnderlay=mode==='density'||(heatOverlayVisible&&!['packages','stoptime','connection','maxspeed','intervals'].includes(mode));
@@ -3965,6 +4149,12 @@
     setTimeout(()=>{if(!updateReloadPending)return;updateReloadPending=false;if(button){button.disabled=false;button.textContent='Update';}toast('After your route, close all RouteHeat windows and reopen to finish updating.');},5000);
   }
   async function registerRouteHeatServiceWorker(){
+    // The Android shell serves the exact bundled files offline. Creating a
+    // second install/cache there only duplicates assets. Never strand an old
+    // registration: if one exists, keep the ordinary guarded update path.
+    if(location.origin==='https://appassets.androidplatform.net'&&typeof window.RouteHeatAndroid?.saveCsv==='function'&&!navigator.serviceWorker.controller){
+      try{if(!await navigator.serviceWorker.getRegistration())return;}catch{/* normal registration path */}
+    }
     try{const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});serviceWorkerRegistration=registration;const watch=worker=>{if(!worker)return;const inspect=()=>{if(worker.state==='installed'&&navigator.serviceWorker.controller)showUpdateReady(worker);};worker.addEventListener('statechange',inspect);inspect();};if(registration.waiting)showUpdateReady(registration.waiting);watch(registration.installing);registration.addEventListener('updatefound',()=>watch(registration.installing));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(updateReloadPending&&updateSafeBetweenRoutes()){window.RouteHeatLaunch?.markUpdate();window.location.reload();}});}catch{}
   }
 
@@ -3976,7 +4166,7 @@
   $('#toteAssistantAction')?.addEventListener('click',openNewTote);$('#driveToteAssistantAction')?.addEventListener('click',openNewTote);$('#retryRouteSave')?.addEventListener('click',retryDurableSave);$('#undoLastAction')?.addEventListener('click',restoreUniversalUndo);$('#driveLastActionUndo')?.addEventListener('click',restoreUniversalUndo);$('#dismissUndo')?.addEventListener('click',clearUniversalUndo);
   $('#recentStops')?.addEventListener('click',event=>{const button=event.target.closest('.activity-remove[data-activity-kind][data-activity-id]');if(button)openActivityDelete(button.dataset.activityKind,button.dataset.activityId,button);});
   $('#cancelActivityDelete')?.addEventListener('click',()=>closeActivityDelete());$('#confirmActivityDelete')?.addEventListener('click',confirmActivityDelete);$('#activityDeleteModal')?.addEventListener('click',event=>{if(event.target.id==='activityDeleteModal')closeActivityDelete();});
-  $('#cancelWriterTakeover')?.addEventListener('click',closeWriterConflict);$('#takeOverRouteWriter')?.addEventListener('click',takeOverRouteWriter);$('#writerConflictModal')?.addEventListener('click',event=>{if(event.target.id==='writerConflictModal')closeWriterConflict();});
+  $('#cancelWriterTakeover')?.addEventListener('click',()=>{writerQuiet=true;closeWriterConflict();});$('#takeOverRouteWriter')?.addEventListener('click',takeOverRouteWriter);$('#writerConflictModal')?.addEventListener('click',event=>{if(event.target.id==='writerConflictModal')closeWriterConflict();});
   $('#settingsOptimizeStorage')?.addEventListener('click',optimizeRouteHeatStorage);$('#exportRouteheatBackup')?.addEventListener('click',exportRouteheatBackup);$('#routeheatBackupInput')?.addEventListener('change',event=>{const file=event.target.files?.[0];event.target.value='';if(file)previewBackupImport(file);});$('#cancelBackupImport')?.addEventListener('click',()=>closeBackupImport());$('#confirmBackupImport')?.addEventListener('click',confirmBackupImport);$('#backupImportModal')?.addEventListener('click',event=>{if(event.target.id==='backupImportModal')closeBackupImport();});
   $('#applyRouteHeatUpdate')?.addEventListener('click',applyRouteHeatUpdate);$('#dismissRouteHeatUpdate')?.addEventListener('click',dismissRouteHeatUpdate);
   $('#manageRouteFamilies')?.addEventListener('click',openFamilyManager);$('#closeFamilyModal')?.addEventListener('click',()=>closeFamilyManager());$('#doneFamilyNames')?.addEventListener('click',()=>closeFamilyManager());$('#familyList')?.addEventListener('click',event=>{const option=event.target.closest('.family-list-option');if(option)selectFamilyForEditing(option.dataset.familyId);});$('#saveFamilyName')?.addEventListener('click',saveFamilyName);$('#resetFamilyName')?.addEventListener('click',resetFamilyName);$('#familyNameInput')?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();saveFamilyName();}});$('#familyModal')?.addEventListener('click',event=>{if(event.target.id==='familyModal')closeFamilyManager();});
@@ -4012,6 +4202,7 @@
   }
   function refreshSelectedLiveMap(){
     if(!liveMapVisible())return;
+    if(!map&&$('#settingsModal')?.classList.contains('open'))return;
     if(!map){initMap();if(route)liveMapDirty=true;}
     if(!map)return;
     map.invalidateSize({pan:false});
@@ -4033,7 +4224,7 @@
     if(!view)return;
     if(view.classList.contains('active')){window.scrollTo({top:0,left:0,behavior:'instant'});return;}
     const generation=++navGeneration;
-    if(navBusyView)navBusyView.removeAttribute('aria-busy');
+    if(navBusyView){navBusyView.removeAttribute('aria-busy');navBusyView.classList.remove('nav-entering');}
     if(id!=='historyView')cancelHistoryPanels();
     clearTimeout(atlasReleaseTimer);
     if(id!=='heatView'){renderHeatMap.token=(renderHeatMap.token||0)+1;clearTimeout(scheduleHeatMapRender.timer);clearTimeout(settleHeatMapSize.timer);releaseHiddenAtlasSurface();}
@@ -4043,11 +4234,15 @@
     });
     document.querySelector('.view.active')?.classList.remove('active');view.classList.add('active');
     document.body.dataset.activeView=id;document.body.classList.toggle('drive-view-active',id==='driveView');
-    navBusyView=view;view.setAttribute('aria-busy','true');
+    navBusyView=view;view.setAttribute('aria-busy','true');view.classList.add('nav-entering');
+    const handoff=$('#tabHandoff');handoff.textContent=b.textContent.trim();handoff.hidden=false;
     window.RouteHeatDriveViewport?.sync(window.RouteHeatBasicDrive?.effective(route)==='basic'?{screenMode:'scroll',routeBars:'expanded'}:driveAppearance,{routeId:route?.id,paused:!!route?.pausedAt});
     window.scrollTo({top:0,left:0,behavior:'instant'});
     afterTabPaint(()=>{
       if(generation!==navGeneration||!view.classList.contains('active'))return;
+      // Reveal the real surface before any renderer or map measures its box.
+      // Until this frame only the tiny handoff and the chosen tab need layout.
+      view.classList.remove('nav-entering');handoff.hidden=true;
       try{
         if(id==='liveView')refreshSelectedLiveMap();
         if(id==='liveView'||id==='driveView')renderLive();
@@ -4152,31 +4347,38 @@
   $('#settingsRouteAtmosphere')?.addEventListener('change',event=>{atmosphereEnabled=event.target.checked;localStorage.setItem(ATMOSPHERE_ENABLED_STORE,String(atmosphereEnabled));queueDurableCommit('atmosphere-setting',{[ATMOSPHERE_ENABLED_STORE]:String(atmosphereEnabled)},true);renderAtmosphereSettingsStatus();renderOpenAtmosphereCards();if(atmosphereEnabled)setTimeout(()=>resumeAutomaticAtmosphereQueue(),200);toast(atmosphereEnabled?'Route Atmosphere on · finished routes only':'Automatic atmosphere turned off · saved cards kept');});$('#backfillRouteAtmosphere')?.addEventListener('click',()=>{atmosphereBackfillRemaining=50;resumeAutomaticAtmosphereQueue({manual:true});renderAtmosphereSettingsStatus();toast('Filling missing route days in the background');});
   $('#soundVolume').addEventListener('input',event=>{soundVolume=Number(event.target.value);fieldAudio?.refresh();$('#soundVolumeValue').textContent=`${soundVolume}%`;localStorage.setItem('routeheat.soundVolume',String(soundVolume));});$('#testSound').addEventListener('click',event=>{if(!soundEnabled)return;fieldAudio?.repair(event);void playStopSound(null,true);});
   $('#settingsCloud').addEventListener('click',()=>{closeSettings();setTimeout(()=>$('#cloudBtn').click(),80);});$('#settingsExport').addEventListener('click',()=>routes().length?exportCsv(routes()):toast('No finished routes to export yet'));
-  document.addEventListener('click',event=>{const button=event.target.closest('[data-neighborhood-action]');if(!button)return;const action=button.dataset.neighborhoodAction,routeId=button.dataset.routeId;if(action==='settings'){openSettings();setTimeout(()=>{$('#settingsNeighborhoodSnapshot')?.focus();document.querySelector('.neighborhood-settings-section')?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});},80);}else if(action==='cloud')$('#cloudBtn')?.click();else if(action==='generate')requestNeighborhoodSnapshot(routeId);else if(action==='refresh')requestNeighborhoodSnapshot(routeId,{forceRefresh:true});else if(action==='remove')removeNeighborhoodSnapshot(routeId);});
+  document.addEventListener('click',event=>{const button=event.target.closest('[data-neighborhood-action]');if(!button)return;const action=button.dataset.neighborhoodAction,routeId=button.dataset.routeId;if(action==='settings'){openSettings({revealAll:true});setTimeout(()=>{$('#settingsNeighborhoodSnapshot')?.focus();document.querySelector('.neighborhood-settings-section')?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});},80);}else if(action==='cloud')$('#cloudBtn')?.click();else if(action==='generate')requestNeighborhoodSnapshot(routeId);else if(action==='refresh')requestNeighborhoodSnapshot(routeId,{forceRefresh:true});else if(action==='remove')removeNeighborhoodSnapshot(routeId);});
   $('#resumeRecovery').addEventListener('click',()=>resumeRecoveredRoute(false));$('#discardRecovery').addEventListener('click',discardRecoveredRoute);
   $('#achievementCelebration').addEventListener('click',hideAchievementCelebration);
   $('#dismissDeliveryFeedback')?.addEventListener('click',hideDeliveryFeedback);
   $('#dismissConnectionGuidance')?.addEventListener('click',()=>{$('#connectionGuidanceBanner').hidden=true;});
   const modalFocusable='button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[contenteditable="true"],[tabindex]:not([tabindex="-1"])';
   const openModalStack=()=>[...document.querySelectorAll('.modal.open')].sort((a,b)=>(Number.parseInt(getComputedStyle(a).zIndex,10)||0)-(Number.parseInt(getComputedStyle(b).zIndex,10)||0));
-  function syncModalIsolation(){const stack=openModalStack(),top=stack.at(-1),shell=$('.app-shell');document.body.classList.toggle('modal-scroll-locked',!!top);if(shell){shell.inert=!!top;if(top)shell.setAttribute('aria-hidden','true');else shell.removeAttribute('aria-hidden');}document.querySelectorAll('.modal').forEach(modal=>{modal.inert=!!top&&modal!==top;modal.setAttribute('aria-hidden',String(!top||modal!==top));});}
+  function syncModalIsolation(){const stack=openModalStack(),top=stack.at(-1),shell=$('.app-shell');document.body.classList.toggle('modal-scroll-locked',!!top);if(shell){if(shell.inert!==!!top)shell.inert=!!top;if(top){if(shell.getAttribute('aria-hidden')!=='true')shell.setAttribute('aria-hidden','true');}else if(shell.hasAttribute('aria-hidden'))shell.removeAttribute('aria-hidden');}document.querySelectorAll('.modal').forEach(modal=>{const inactive=!!top&&modal!==top,hidden=String(modal!==top);if(modal.inert!==inactive)modal.inert=inactive;if(modal.getAttribute('aria-hidden')!==hidden)modal.setAttribute('aria-hidden',hidden);});}
   pitStopsController=window.RouteHeatPitStops?.init({storage:localStorage,notify:toast,getPosition:()=>lastKnownPosition,requestPosition:()=>getPosition(false),getMaps:()=>[map,zoneMap,historyMap],addTiles:target=>addOpenStreetMapTiles(target),formatDistance:meters=>distanceUnits==='kilometers'?(meters<1000?Math.round(meters)+' m':(meters/1000).toFixed(1)+' km'):(meters<160?Math.round(meters*3.28084)+' ft':(meters/1609.344).toFixed(1)+' mi'),onChange:({raw})=>queueDurableCommit('pit-stops-change',{[PIT_STOPS_STORE]:raw},true)});
   const modalObserver=new MutationObserver(syncModalIsolation);document.querySelectorAll('.modal').forEach(modal=>modalObserver.observe(modal,{attributes:true,attributeFilter:['class']}));syncModalIsolation();
   document.addEventListener('keydown',event=>{if(event.key!=='Tab')return;const top=openModalStack().at(-1);if(!top)return;const focusable=[...top.querySelectorAll(modalFocusable)].filter(element=>element.getClientRects().length&&element.getAttribute('aria-hidden')!=='true');if(!focusable.length){event.preventDefault();return;}const first=focusable[0],last=focusable.at(-1),active=document.activeElement;if(event.shiftKey&&(active===first||!top.contains(active))){event.preventDefault();last.focus();}else if(!event.shiftKey&&(active===last||!top.contains(active))){event.preventDefault();first.focus();}});
   document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const top=openModalStack().at(-1);if(top){switch(top.id){case'packagePickerModal':closePackagePicker();break;case'whatsNewModal':closeWhatsNew();break;case'routeScanModal':closeRouteScan();break;case'deliveryAreasModal':closeDeliveryAreas();break;case'deliveryYearModal':closeDeliveryYear();break;case'momentsModal':closeMoments();break;case'ghostRivalryModal':closeGhostRivalry();break;case'seasonsModal':closeSeasons();break;case'familyProfileModal':closeFamilyProfile();break;case'routeQualityModal':closeRouteQuality();break;case'backupImportModal':closeBackupImport();break;case'writerConflictModal':closeWriterConflict();break;case'familyModal':closeFamilyManager();break;case'stopLocationModal':closeStopLocation();break;case'ghostRunModal':closeGhostRun();break;case'reportModal':top.classList.contains('is-celebrating')?skipFinishReview():closeReport();break;case'routeModal':closeRouteDetail();break;case'restoreRouteModal':closeRestoreRoute();break;case'recentlyDeletedModal':closeRecentlyDeleted();break;case'mergeModal':closeMergeModal();break;case'rescueModal':closeRescueModal();break;case'routeToolsModal':closeRouteTools();break;case'rankRoadmapModal':closeRankRoadmap();break;case'awardDetailModal':closeAwardDetail();break;case'awardsModal':closeAwards();break;case'settingsModal':closeSettings();break;case'toteAnalyticsModal':closeToteAnalytics();break;case'multiStopModal':closeMultiStop();break;case'confirmModal':closeFinishConfirmation();break;case'goalModal':closeGoalSetup();break;case'deleteModal':closeDeleteConfirmation();break;case'cloudModal':$('#closeCloud').click();break;}return;}if($('#heatMapCard').classList.contains('map-fullscreen'))toggleHeatFullscreen(false);});
   function lifecycleRouteFlush(reason='lifecycle'){
-    if(!route||routeFinishing)return false;if(route.driveExperience==='basic'){basicWatchGeneration++;window.RouteHeatBasicDetection?.reset(route);}cancelRouteConnectionProbe();window.RouteHeatDelays?.suspend(route);if(window.RouteHeatDelays)renderLongStopReasonPrompt();const now=Date.now(),detectionInProgress=!!detector.anchor&&['candidate','servicing'].includes(detector.phase);detector.foregroundGap=detectionInProgress;if(detectionInProgress){syncDetectorSession(now,'suspended');route.autoDetectionSession.requiresReview=true;}if(route.autoServiceSession){const serviceInProgress=!!route.autoServiceSession.anchor&&['candidate','servicing','suspended','needs-review'].includes(route.autoServiceSession.state);if(serviceInProgress){route.autoServiceSession.requiresReview=true;route.autoServiceSession.state='suspended';route.autoServiceSession.suspendedAt=now;}route.autoServiceSession.updatedAt=now;}saveActiveRoute(true,true,reason);return true;
+    if(!route||routeFinishing||!ownsRouteForWrite())return false;if(route.driveExperience==='basic'){basicWatchGeneration++;window.RouteHeatBasicDetection?.reset(route);}cancelRouteConnectionProbe();window.RouteHeatDelays?.suspend(route);if(window.RouteHeatDelays)renderLongStopReasonPrompt();const now=Date.now(),detectionInProgress=!!detector.anchor&&['candidate','servicing'].includes(detector.phase);detector.foregroundGap=detectionInProgress;if(detectionInProgress){syncDetectorSession(now,'suspended');route.autoDetectionSession.requiresReview=true;}if(route.autoServiceSession){const serviceInProgress=!!route.autoServiceSession.anchor&&['candidate','servicing','suspended','needs-review'].includes(route.autoServiceSession.state);if(serviceInProgress){route.autoServiceSession.requiresReview=true;route.autoServiceSession.state='suspended';route.autoServiceSession.suspendedAt=now;}route.autoServiceSession.updatedAt=now;}saveActiveRoute(true,true,reason);return true;
   }
   window.RouteHeatNativeLifecycleFlush=reason=>lifecycleRouteFlush(normalizeBoundedText(reason,'native-lifecycle',64));
-  window.addEventListener('beforeunload',()=>{lifecycleRouteFlush('before-unload');releaseRouteWriter();});
+  window.addEventListener('beforeunload',()=>{lifecycleRouteFlush('before-unload');});
+  window.addEventListener('pagehide',event=>{
+    if(event.persisted||routeFinishing)return;
+    // Flush first. Release only when the local draft was actually verified;
+    // preserve a pending journal-only save if the mirror was out of space.
+    if(!readOnlyUntilReload)lifecycleRouteFlush('page-hidden');
+    try{if(readOnlyUntilReload||!route||latestActiveRaw&&localStorage.getItem(ACTIVE_ROUTE_STORE)===latestActiveRaw)releaseRouteWriter();}catch{}
+  });
   const handleHeatViewportChange=()=>{if(zoneMap&&($('#heatView')?.classList.contains('active')||$('#heatMapCard')?.classList.contains('map-fullscreen')))settleHeatMapSize();};window.addEventListener('resize',handleHeatViewportChange,{passive:true});window.visualViewport?.addEventListener('resize',handleHeatViewportChange,{passive:true});
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hideDeliveryFeedback();lifecycleRouteFlush('visibility-hidden');return;}renderLive();if(route){if(route.autoDetectionSession||route.autoServiceSession)restoreDetectorFromRouteSession(true);ensureGpsWatch('visibility');heartbeatRouteWriter();renderAutoMultiArm();}else setTimeout(()=>resumeAutomaticAtmosphereQueue(),500);renderHealth();});window.addEventListener('pagehide',()=>{hideDeliveryFeedback();lifecycleRouteFlush('page-hidden');});window.addEventListener('pageshow',()=>{renderLive();if(route){if(route.autoDetectionSession||route.autoServiceSession)restoreDetectorFromRouteSession(true);ensureGpsWatch('pageshow');heartbeatRouteWriter();renderAutoMultiArm();}else setTimeout(()=>resumeAutomaticAtmosphereQueue(),500);});window.addEventListener('focus',()=>{if(route)heartbeatRouteWriter();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hideDeliveryFeedback();lifecycleRouteFlush('visibility-hidden');return;}renderLive();if(route){if(route.autoDetectionSession||route.autoServiceSession)restoreDetectorFromRouteSession(true);ensureGpsWatch('visibility');heartbeatRouteWriter();renderAutoMultiArm();}else setTimeout(()=>resumeAutomaticAtmosphereQueue(),500);renderHealth();});window.addEventListener('pagehide',event=>{hideDeliveryFeedback();if(event.persisted)lifecycleRouteFlush('page-hidden');});window.addEventListener('pageshow',()=>{renderLive();if(route){if(route.autoDetectionSession||route.autoServiceSession)restoreDetectorFromRouteSession(true);ensureGpsWatch('pageshow');heartbeatRouteWriter();renderAutoMultiArm();}else setTimeout(()=>resumeAutomaticAtmosphereQueue(),500);});window.addEventListener('focus',()=>{if(route)heartbeatRouteWriter();});
   window.addEventListener('routeheat:native-resume',()=>{renderLive();if(route){if(route.autoDetectionSession||route.autoServiceSession)restoreDetectorFromRouteSession(true);ensureGpsWatch('native-resume');heartbeatRouteWriter();renderAutoMultiArm();renderHealth();}});
   const resumeHourlyRouteMoment=()=>{if(route&&document.visibilityState==='visible')setTimeout(maybeScheduleHourlyFeedback,250);};document.addEventListener('visibilitychange',resumeHourlyRouteMoment);window.addEventListener('pageshow',resumeHourlyRouteMoment);window.addEventListener('routeheat:native-resume',resumeHourlyRouteMoment);
   window.addEventListener('online',()=>{showConnectionGuidance(false);if(route)void probeRouteConnection(route.lastPosition,{force:true});else setTimeout(()=>resumeAutomaticAtmosphereQueue(),400);});window.addEventListener('offline',()=>{if(route){showConnectionGuidance(true);void probeRouteConnection(route.lastPosition,{force:true});}});
   window.addEventListener('routeheat:route-saved',event=>{if(event.detail?.source==='atmosphere')return;const changedId=event.detail?.route?.id;if(changedId)atmosphereAttemptedThisSession.delete(String(changedId));if(!route&&atmosphereEnabled)setTimeout(()=>resumeAutomaticAtmosphereQueue(),700);});
   window.addEventListener('storage',handleDriveAppearanceStorage);
-  window.addEventListener('storage',event=>{if(event.key===WRITER_STORE&&route){const writer=readRouteWriter();if(foreignWriterActive(writer)){writerBlocked=true;if(!$('#writerConflictModal')?.classList.contains('open'))openWriterConflict(null,route.id);}else if(writer?.tabId===TAB_ID)writerBlocked=false;}if(DURABLE_STORAGE_KEYS.includes(event.key)){renderPendingSyncHealth();if(event.key===STORE&&!route)renderHistory();if(event.key===DELIVERY_FEEDBACK_STORE){deliveryFeedbackEnabled=event.newValue==='true';if(!deliveryFeedbackEnabled)hideDeliveryFeedback();syncSettingsUi();}if(event.key===NEIGHBORHOOD_SNAPSHOT_STORE){neighborhoodSnapshotEnabled=event.newValue==='true';if(!neighborhoodSnapshotEnabled){[...neighborhoodRequests.keys()].forEach(routeId=>window.dispatchEvent(new CustomEvent('routeheat:neighborhood-delete',{detail:{routeId,queued:false}})));neighborhoodRequests.clear();saveNeighborhoodPendingQueue([],'neighborhood-builds-canceled-elsewhere');}renderNeighborhoodSettingsStatus();renderOpenNeighborhoodCards();}if(event.key===ATMOSPHERE_ENABLED_STORE){atmosphereEnabled=event.newValue!=='false';renderAtmosphereSettingsStatus();renderOpenAtmosphereCards();if(atmosphereEnabled)setTimeout(()=>resumeAutomaticAtmosphereQueue(),300);}if(event.key===DELIVERY_AREAS_STORE){invalidateDeliveryAreaCaches();renderDeliveryAreasManager();renderHistory();renderLive();window.dispatchEvent(new CustomEvent('routeheat:delivery-areas-changed',{detail:{areas:deliveryAreaDefinitions(),reason:'storage'}}));}}});
+  window.addEventListener('storage',event=>{if(event.key===WRITER_STORE&&route){const writer=readRouteWriter();if(foreignWriterActive(writer)){writerBlocked=true;if(!writerQuiet&&!$('#writerConflictModal')?.classList.contains('open'))openWriterConflict(null,route.id);}else if(writer?.tabId===TAB_ID)writerBlocked=false;}if(DURABLE_STORAGE_KEYS.includes(event.key)){renderPendingSyncHealth();if(event.key===STORE&&!route)renderHistory();if(event.key===DELIVERY_FEEDBACK_STORE){deliveryFeedbackEnabled=event.newValue==='true';if(!deliveryFeedbackEnabled)hideDeliveryFeedback();syncSettingsUi();}if(event.key===NEIGHBORHOOD_SNAPSHOT_STORE){neighborhoodSnapshotEnabled=event.newValue==='true';if(!neighborhoodSnapshotEnabled){[...neighborhoodRequests.keys()].forEach(routeId=>window.dispatchEvent(new CustomEvent('routeheat:neighborhood-delete',{detail:{routeId,queued:false}})));neighborhoodRequests.clear();saveNeighborhoodPendingQueue([],'neighborhood-builds-canceled-elsewhere');}renderNeighborhoodSettingsStatus();renderOpenNeighborhoodCards();}if(event.key===ATMOSPHERE_ENABLED_STORE){atmosphereEnabled=event.newValue!=='false';renderAtmosphereSettingsStatus();renderOpenAtmosphereCards();if(atmosphereEnabled)setTimeout(()=>resumeAutomaticAtmosphereQueue(),300);}if(event.key===DELIVERY_AREAS_STORE){invalidateDeliveryAreaCaches();renderDeliveryAreasManager();renderHistory();renderLive();window.dispatchEvent(new CustomEvent('routeheat:delivery-areas-changed',{detail:{areas:deliveryAreaDefinitions(),reason:'storage'}}));}}});
   window.addEventListener('routeheat:cloud-merged',()=>{queueDurableCommit('cloud-merged',null,true);renderPendingSyncHealth();renderHistory();scheduleHeatMapRender();});
   window.addEventListener('routeheat:family-names-changed',()=>{queueDurableCommit('family-names');scheduleHeatMapRender();});
   window.addEventListener('routeheat:area-deletion-queue-changed',event=>{const raw=typeof event.detail?.raw==='string'?event.detail.raw:JSON.stringify(storedArray(DELIVERY_AREA_DELETIONS_STORE));queueDurableCommit('delivery-area-delete-queue',{[DELIVERY_AREA_DELETIONS_STORE]:raw},true);renderPendingSyncHealth();});

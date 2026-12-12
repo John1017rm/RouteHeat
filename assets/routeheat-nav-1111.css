@@ -3,6 +3,14 @@
 #routeHeatNavigation .nav-item:active {background:color-mix(in srgb,var(--accent) 16%,var(--panel));}
 #routeHeatNavigation .nav-item:active .nav-icon {translate:0 1px;scale:.94;}
 #routeHeatNavigation .nav-item:focus-visible {outline:2px solid var(--accent);outline-offset:-3px;}
+/* Paint the selected destination immediately; expensive view layout belongs
+   to the content frame, not the input frame. Native map sizes are restored
+   before map, viewport or canvas rendering runs. */
+main > .view.active.nav-entering {display:none!important;}
+#tabHandoff:not([hidden]) {margin:1.25rem 0;padding:0 .25rem;color:var(--text);font-size:1.1rem;font-weight:700;}
+#settingsModal {backdrop-filter:none;-webkit-backdrop-filter:none;}
+#settingsModal.settings-entering .settings-sheet {min-height:94dvh;}
+#settingsModal.settings-entering .settings-sheet > :nth-child(n+5) {display:none;}
 @media (prefers-reduced-motion:reduce) {
   #routeHeatNavigation .nav-item:active .nav-icon {translate:none;scale:none;}
 }

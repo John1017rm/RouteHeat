@@ -324,9 +324,21 @@ export function createRouteHeatStorage(options = {}) {
   };
 
   const pruneCheckpointStore = (store, currentRouteId = '') => {
-    const request = store.getAll();
-    request.onsuccess = () => {
-      const records = (request.result || []).filter(item => Number.isFinite(Number(item?.sequence))).sort((a, b) => Number(b.sequence) - Number(a.sequence));
+    // The store holds full GPS snapshots. Never retain the entire ring in JS
+    // just to decide which sequence to drop. Preserve the old retention rules,
+    // and keep pruning in the SAME transaction as the newly written snapshot.
+    const count=store.count();
+    count.onsuccess=()=>{
+      if(count.result<=activeCheckpointLimit)return;
+      const records=[],cursorRequest=store.openCursor(null,'prev');
+      cursorRequest.onsuccess=()=>{
+        const cursor=cursorRequest.result;
+        if(cursor){const {sequence,activeMeta}=cursor.value;if(Number.isFinite(Number(sequence)))records.push({sequence,activeMeta});cursor.continue();return;}
+        choose(records);
+      };
+    };
+    function choose(records){
+      records.sort((a,b)=>Number(b.sequence)-Number(a.sequence));
       const keep = new Set();
       const routeId = String(currentRouteId || records[0]?.activeMeta?.routeId || '');
       const sameRoute = records.filter(item => String(item?.activeMeta?.routeId || '') === routeId);
@@ -335,8 +347,7 @@ export function createRouteHeatStorage(options = {}) {
       [mostStops, richestTrail].filter(Boolean).forEach(item => keep.add(Number(item.sequence)));
       records.forEach(item => { if (keep.size < activeCheckpointLimit) keep.add(Number(item.sequence)); });
       records.filter(item => !keep.has(Number(item.sequence))).forEach(item => store.delete(Number(item.sequence)));
-    };
-    request.onerror = () => {};
+    }
   };
 
   const bestValidSnapshot = records => {
@@ -348,6 +359,7 @@ export function createRouteHeatStorage(options = {}) {
   };
 
   const commitNow = async (values, meta = {}) => {
+    if(meta.isCurrent&&!meta.isCurrent())return {backend,committed:false,reason:'writer-changed'};
     if (!database) return {backend, committed: false, reason: 'indexeddb-unavailable'};
     const normalized = normalizedValues(values);
     if (!validateValues(normalized)) throw new Error('RouteHeat refused to journal an invalid storage snapshot');
@@ -463,6 +475,7 @@ export function createRouteHeatStorage(options = {}) {
   };
 
   const commitActiveNow = async (activeRaw, meta = {}) => {
+    if(meta.isCurrent&&!meta.isCurrent())return {backend,committed:false,reason:'writer-changed'};
     if (!database) return {backend, committed: false, reason: 'indexeddb-unavailable'};
     const raw = activeRaw == null || activeRaw === '' ? null : String(activeRaw);
     const activeMeta = activeRouteMeta(raw);
