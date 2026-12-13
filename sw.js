@@ -1,4 +1,4 @@
-const CACHE = 'routeheat-v1121-r1';
+const CACHE = 'routeheat-v1122-r1';
 const APP = [
   "./index.html",
   "./privacy.html",
@@ -33,7 +33,7 @@ const APP = [
   "./assets/pace-orchestra.js?v=10.2.0-r2",
   "./assets/route-delays.js?v=11.1.2-r1",
   "./assets/routeheat-packages.js?v=10.2.0-r2",
-  "./assets/routeheat-package-insights.js?v=10.2.0-r2",
+  "./assets/routeheat-package-insights.js?v=11.2.2-r1",
   "./assets/routeheat-customize.js?v=11.2.1-r1",
   "./assets/routeheat-day-summary.js?v=10.2.0-r2",
   "./assets/routeheat-atlas-focus.js?v=10.2.0-r2",
@@ -49,15 +49,15 @@ const APP = [
   "./assets/shift-receipt-1100.css?v=11.0.0-r1",
   "./assets/routeheat-action-1100.js?v=11.0.0-r1",
   "./assets/shift-receipt-1100.js?v=11.0.0-r1",
-  "./assets/drive-craft-1110.css?v=11.2.1-r1",
+  "./assets/drive-craft-1110.css?v=11.2.2-r1",
   "./assets/drive-info-1110.css?v=11.1.0-r1",
   "./assets/routeheat-layout-library-1110.css?v=11.1.0-r1",
   "./assets/routeheat-layout-library-1110.js?v=11.1.0-r1",
-  "./assets/routeheat-nav-1111.css?v=11.2.1-r1",
+  "./assets/routeheat-nav-1111.css?v=11.2.2-r1",
   "./assets/pace-instrument-1111.css?v=11.1.1-r1",
   "./assets/routeheat-stop-times-1111.css?v=11.1.1-r1",
   "./assets/launch-1111.css?v=11.1.1-r1",
-  "./assets/launch-1111.js?v=11.2.1-r1",
+  "./assets/launch-1111.js?v=11.2.2-r1",
   "./assets/routeheat-stop-times-1111.js?v=11.1.2-r1",
   "./assets/vendor/supabase-2.112.3/supabase.js",
   "./assets/audio-settings-1112.css?v=11.1.2-r1",
@@ -72,9 +72,9 @@ const APP = [
   "./assets/pace-ribbon-1113.css?v=11.2.0-r1",
   "./assets/basic-drive-1120.css?v=11.2.0-r1",
   "./assets/route-moments-1120.css?v=11.2.0-r1",
-  "./assets/app.js?v=11.2.1-r1",
-  "./assets/cloud.js?v=10.2.0-r2",
-  "./assets/routeheat-storage.js?v=11.2.1-r1",
+  "./assets/app.js?v=11.2.2-r1",
+  "./assets/cloud.js?v=11.2.2-r1",
+  "./assets/routeheat-storage.js?v=11.2.2-r1",
   "./assets/vendor/leaflet/images/layers.png",
   "./assets/vendor/leaflet/images/layers-2x.png",
   "./assets/vendor/leaflet/images/marker-icon.png",
@@ -87,7 +87,7 @@ async function precacheAndVerify(cache,paths) {
   // Dashboards can see mixed files during a multi-commit upload or CDN rollover.
   // Never promote a new worker with an old home screen or app bundle.
   if(paths.length)await cache.addAll(paths.map(p=>new Request(new URL(p,self.location.href),{cache:'reload'})));
-  for(const [path,expected] of [['./index.html','<meta name="routeheat-release" content="11.2.1">'],['./assets/app.js?v=11.2.1-r1','/* RouteHeat web build 11.2.1 */']]){
+  for(const [path,expected] of [['./index.html','<meta name="routeheat-release" content="11.2.2">'],['./assets/app.js?v=11.2.2-r1','/* RouteHeat web build 11.2.2 */']]){
     const response=await cache.match(path),reader=response?.body?.getReader();
     if(!reader)throw Error('No verified RouteHeat shell: '+path);
     const decoder=new TextDecoder();let prefix='';
@@ -97,7 +97,7 @@ async function precacheAndVerify(cache,paths) {
   }
 }
 async function prepareShell() {
-  const next=await caches.open(CACHE),priorName='routeheat-v1120-r1';
+  const next=await caches.open(CACHE),priorName='routeheat-v1121-r1';
   // Only trust an exact *versioned URL* in this app's previous complete
   // shell. Never reuse HTML, manifest, unversioned icons, or newer code by name.
   if(!(await caches.has(priorName))){await precacheAndVerify(next,APP);return;}

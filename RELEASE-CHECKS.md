@@ -1,4 +1,34 @@
-# RouteHeat 11.2.1 / Android 48 — Reliability review
+# RouteHeat 11.2.2 — Home Screen reliability review
+
+Web build based on John1017rm/RouteHeat main `7de4fd8bf1c8ebc61d0fa7cc1fd153cfe782a2ac` and deployed 11.2.1. Synthetic data on loopback only. No publication, real cloud account, Android build or database migration. These are desktop browser runs, **not** physical iPhone or Android results.
+
+### Measurements
+
+Paired 11.2.1 → 11.2.2 traces, Windows desktop engines, 428 × 926 touch viewport. Individual samples, not p95, guarantees, or device temperatures. Time inside a handler excludes painting and confirmation of a disk write.
+
+| Check | Result |
+| --- | --- |
+| Today's Target, 6 routes / 15,600 fixes | Chromium at 4× CPU slowdown: open handler 123.3 → 12.5 ms, first animation-frame callback 319.9 → 134.5 ms, longest numeric input handler 7.5 → 0.9 ms. WebKit: open handler 25 → 2 ms, first frame callback 67 → 34 ms, longest input handler 3 → 1 ms. A frame callback is not proof of a visible paint. |
+| Reopen with 46 archived shifts (92,000 fixes), 203-stop / 6,000-fix draft and eight checkpoints | On repeat launch, navigation to splash dismissal in Chromium 654 → 482 ms and WebKit 820 → 611 ms. Each went from 12 to 4 parses over one million characters. Initial draft opening also improved, 801 → 700 ms and 1006 → 886 ms respectively. |
+| Stop processing on that draft | Two consecutive logStop calls, 2 and 3 packages: Chromium 66.5/64.4 → 20.9/12.9 ms; WebKit 86/83 → 36/20 ms. Rechecked all 46 archived routes plus the 205-stop draft with all 6,000 points. Background awards still require more work on potential milestones. |
+| Signed-in wake and typing | Mocked cloud and weather services. Over a 6.7-second setup test, four remote reads, 24 redundant uploads and six weather lookups became zero during entry. After closing: one cloud refresh, zero unchanged uploads. This is not a radio, production account or live server test. |
+| Hidden maps | After leaving Live and Atlas, 407 Live paths and 3 Atlas road paths fell to zero when hidden, then rebuilt on return. Compared stop IDs, package/location counts, GPS track and gaps. This checks overlay retention, not OS process memory. |
+
+### Regression checks
+
+- Immediate Start retained 26.5 stops/hour, 207 stops, 355 packages and the Expert Ghost after typing. Checked rapid changes, cancel/reopen, numeric focus, the menu, and navigation in both engines. No invisible modal intercepting taps in the tested handoffs. Collapsing a solo Pause/Finish strip now leaves a transparent 66 × 44 control instead of a 404 × 66 background in the Chromium case. Checked shared controls, Basic/Pro, light/dark and saved layouts.
+- Prepare and Instant, cancellation, double taps, consecutive stops, auto-departure after a manual completion, and attaching packages to an eligible automatic stop passed. Compared 69 award cases and 1,364 package alerts with previous results. 288 checksum comparisons matched including escaping, Unicode and chunk boundaries.
+- Simulated 12 background/return cycles, controller changes, a killed renderer, two windows, a legacy writer and a stale recovery prompt. The spontaneous phone restart did not reproduce. A live finishing writer stayed protected. Silent local write loss plus failed journal showed a save error; journal-only retry recovered 204 distinct stops and 6,000 fixes on reload.
+- 17 upgrade, recovery and rollback checks including offline reopen, interrupted rescue finish, preserved GPS gap and exactly one completed 204-stop route. Two incomplete deployments (stale HTML, stale app script) were rejected before accepting a good retry. GitHub Pages-style /RouteHeat/ offline launch checked with 80 shell entries.
+
+### On the iPhone 13 Pro Max, while parked
+
+1. [Back up and install between routes](README.md#back-up-install-and-roll-back-on-the-existing-site). Use your existing Home Screen icon. Verify Settings says **11.2.2**, History is there, and the last route has its GPS trail.
+2. Open Settings and the bottom tabs immediately after launch. Type targets quickly, cancel and reopen. Check the Route arrow hides the whole bar and brings it back. Check real stop confirmation and local save separately on the next shift.
+3. If the splash screen returns during a route, use **Resume route** in that same installation, **not Discard draft**. Verify the count, packages and map. Do not take over another window unless you know it has stopped recording. Do not uninstall, clear site data or force a mid-route update.
+4. Note **Settings → Data protection → About this launch**, version, approximate time, whether RouteHeat was foregrounded, and the last screen or action. The browser may supply no cause. Physical iOS memory pressure, heat, calls, background eviction, real GPS and all-day performance remain unverified. Large archives can still cause a pause.
+
+## Historical release checks: 11.2.1 / Android 48 — Reliability review
 
 Based on public main `7fa9a8bde182fbc444d36757ee5c51937d62797b` and the Pages site reporting **11.2.0**. No user routes were used, no telemetry added, and no release was submitted. This is a candidate for parked phone testing, not an assurance against iOS process termination.
 

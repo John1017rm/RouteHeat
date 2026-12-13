@@ -59,10 +59,25 @@
   function hourEvidence(hour,timeLabel=value=>new Date(value).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})){
     return`${timeLabel(hour.startAt)}–${timeLabel(hour.endAt)} · rolling 60 minutes · ${coverageLabel(hour)}${hour.invalidTimestampStops?` · ${hour.invalidTimestampStops} stop timestamp${hour.invalidTimestampStops===1?'':'s'} unavailable`:''}`;
   }
+  // The app passes a stable, read-only history array until a save, edit,
+  // deletion or cloud merge replaces it. Only the current shift changes on
+  // each delivery. Standalone callers can still supply a mutable array.
+  const historicalMoments=new WeakMap();
   function moment(saved,latest,history=[],state={},options={}){
     const latestCount=count(latest?.packageCount),timestamp=time(latest?.timestamp),shown=Array.isArray(state.shownKeys)?state.shownKeys:[];
     if(latestCount===null||timestamp===null||!saved||latest!==(saved.stops||[]).at(-1))return null;
-    const previousRoutes=dedupeRoutes(history).filter(item=>identity(item,0)!==identity(saved,0)),earlier={...saved,stops:stops(saved).filter(stop=>stop!==latest)},prior=summarize(previousRoutes,{active:earlier,now:timestamp-1});
+    const earlier={...saved,stops:stops(saved).filter(stop=>stop!==latest)},key=identity(saved,0);
+    let cache=options.stableArchive&&historicalMoments.get(history);
+    if(!cache||cache.key!==key){
+      const previousRoutes=dedupeRoutes(history).filter(item=>identity(item,0)!==key);
+      cache={key,summary:summarize(previousRoutes,{now:timestamp-1})};
+      if(options.stableArchive&&previousRoutes.every(r=>time(r.endedAt)!==null))historicalMoments.set(history,cache);
+    }
+    const old=cache.summary,current=summarize([earlier],{now:timestamp-1}),prior={
+      countedStops:old.countedStops+current.countedStops,
+      largestStop:(current.largestStop?.packages||0)>(old.largestStop?.packages||0)?current.largestStop:old.largestStop||current.largestStop,
+      bestHour:(current.bestHour?.delivered||0)>(old.bestHour?.delivered||0)?current.bestHour:old.bestHour||current.bestHour
+    };
     const largestKey='packages:largest-stop';
     if(!shown.includes(largestKey)&&latestCount>=5&&prior.countedStops>0&&latestCount>(prior.largestStop?.packages||0))return{tone:'positive',icon:'▣',eyebrow:'PACKAGE RECORD',title:'Your largest counted stop',detail:`${latestCount} packages recorded at one completed stop${Number(latest.locationCount)>1?` with ${Number(latest.locationCount)} locations`:''}.`,metrics:[`${latestCount} packages`,`${prior.largestStop.packages} previous best`],evidence:`Compared with ${prior.countedStops.toLocaleString()} earlier counted stops · uncounted stops are unknown`,priority:3,key:largestKey};
     const hourKey='packages:rolling-hour';if(shown.includes(hourKey))return null;

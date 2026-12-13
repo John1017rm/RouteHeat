@@ -252,7 +252,29 @@ html[data-theme] #driveView #driveStopBtn.stop-recorded:not([data-rh-press=down]
 #driveView #basicDriveView:not([data-state=paused]) #basicActions[data-expanded=false] #pauseBasicRoute,
 #driveView #driveRouteControls[data-expanded=false] :is(#drivePauseBtn,#driveFinishBtn) {display:none;}
 #driveView #driveRouteControls[data-paused=true][data-expanded=false] #drivePauseBtn {display:block;grid-column:1;grid-row:1;}
-#driveView #driveRouteControls[data-expanded=false] {grid-template-columns:auto;justify-content:end;gap:.4rem;}
+#driveView #driveRouteControls[data-expanded=false] {grid-template-columns:auto;justify-content:end;gap:.4rem;width:fit-content;max-width:100%;margin-inline-start:auto;justify-self:end;align-self:center;}
+#driveView #basicActions[data-expanded=false] {width:fit-content;max-width:100%;margin-inline-start:auto;}
+/* Collapse the surface too. When the tote is elsewhere the only surviving
+   touch target is the Route key; an invisible full-width dock would still
+   eat taps on the readings below it. The expanded and paused rows keep
+   their full width and their original position in the saved layout. */
+#driveView.active #driveActionDock:has(> #driveRouteControls[data-expanded=false][data-paused=false]:not([hidden])) {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;
+}
+#driveView #driveActionDock:has(> #driveRouteControls[data-expanded=false][data-paused=false]:not([hidden])) > #driveDockActions:not([hidden]) {
+  display:contents;
+}
+#driveView #driveActionDock:has(> #driveRouteControls[data-expanded=false][data-paused=false]:not([hidden])):has(> #driveDockActions:not([hidden])) > #driveMultiDock,
+#driveView[data-tote-position=dock] #driveActionDock:has(> #driveRouteControls[data-expanded=false][data-paused=false]:not([hidden])) #driveMultiStopBtn {
+  grid-column:1/-1;margin:0;
+}
+#driveView.active #driveActionDock:has(> #driveRouteControls[data-expanded=false][data-paused=false]:not([hidden])):has(> #driveDockActions[hidden]):has(> #driveMultiDock[hidden]) {
+  display:block;width:fit-content;max-width:100%;padding:0;border:0;background:none;box-shadow:none;
+  margin-inline-start:auto;align-self:flex-end;left:auto;right:max(12px,50% - 306px);transform:none;
+}
+@media (min-height:700px) and (min-width:350px) {
+  #driveView.active[data-screen-mode=steady] #driveActionDock:has(> #driveRouteControls[data-expanded=false][data-paused=false]):has(> #driveDockActions[hidden]):has(> #driveMultiDock[hidden]) { right:auto; }
+}
 #driveView #driveRouteControls[data-expanded=false] #driveActionsToggle {grid-column:1;grid-row:1;}
 #driveView #driveRouteControls[data-paused=true][data-expanded=false] {grid-template-columns:auto auto;grid-column:1/-1;}
 #driveView #driveRouteControls[data-paused=true][data-expanded=false] #driveActionsToggle {grid-column:2;}

@@ -1,4 +1,4 @@
-/* RouteHeat web build 11.2.1 */
+/* RouteHeat web build 11.2.2 */
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -366,11 +366,11 @@
     }
     return result;
   }
-  function durableLogicalClock(values){
+  function durableLogicalClock(values,verifiedHistory){
     const times=[];
     const add=value=>{const numeric=typeof value==='number'?value:Date.parse(value);if(Number.isFinite(numeric)&&numeric>0)times.push(numeric);};
     const addRoute=saved=>add(routeLogicalTime(saved));
-    const routeValues=parseStoredJson(values?.[STORE],[]);if(Array.isArray(routeValues))routeValues.forEach(addRoute);
+    const routeValues=verifiedHistory??parseStoredJson(values?.[STORE],[]);if(Array.isArray(routeValues))routeValues.forEach(addRoute);
     addRoute(parseStoredJson(values?.[ACTIVE_ROUTE_STORE],null));
     [DELETED_ROUTES_STORE,CLOUD_DELETIONS_STORE,CLOUD_RESTORES_STORE].forEach(key=>{const entries=parseStoredJson(values?.[key],[]);if(Array.isArray(entries))entries.forEach(entry=>{['deletedAt','deleted_at','deletionIntentAt','restoredAt'].forEach(field=>add(entry?.[field]));addRoute(entry?.routeData||entry?.route_data);});});
     const areaValues=parseStoredJson(values?.[DELIVERY_AREAS_STORE],[]);if(Array.isArray(areaValues))areaValues.forEach(area=>{add(area?.createdAt);add(area?.updatedAt);});
@@ -472,11 +472,13 @@
   async function initDurableStorage(){
     const appearanceRevision=driveAppearanceRevision;
     try{
-      const module=await import('./routeheat-storage.js?v=11.2.1-r1');
+      const module=await import('./routeheat-storage.js?v=11.2.2-r1');
       durableStorage=module.createRouteHeatStorage({keys:DURABLE_STORAGE_KEYS,arrayKeys:DURABLE_ARRAY_KEYS,objectKeys:DURABLE_OBJECT_KEYS,journalLimit:40,activeKey:ACTIVE_ROUTE_STORE,historyKey:STORE,activeCheckpointLimit:8,getLogicalClock:durableLogicalClock,onStatus:setDurableStorageStatus});
       const result=await durableStorage.init();durableStorageReady=true;hydrateDriveAppearance(result,appearanceRevision);
       const historyFailure=(result.failures||[]).some(item=>item?.key===STORE),activeFailure=(result.failures||[]).some(item=>item?.key===ACTIVE_ROUTE_STORE),journalHistoryRaw=result.snapshot?.values?.[STORE],journalActiveRaw=result.snapshot?.values?.[ACTIVE_ROUTE_STORE];
-      if(historyFailure&&typeof journalHistoryRaw==='string'&&Array.isArray(parseStoredJson(journalHistoryRaw,null))){
+      // init() only returns a snapshot after the journal validates its entire
+      // schema. Don't expand a second lifetime of GPS points to check it again.
+      if(historyFailure&&typeof journalHistoryRaw==='string'&&journalHistoryRaw){
         durableHistoryRaw=journalHistoryRaw;
         setDurableStorageStatus({state:'saved',backend:durableStorage.backend,message:'Full history loaded from the device journal · compact local mirror active'});
       }
@@ -485,8 +487,14 @@
       else if(activeFailure&&typeof journalActiveRaw==='string'&&parseStoredJson(journalActiveRaw,null))durableActiveRaw=journalActiveRaw;
       latestActiveRaw=durableActiveRaw??localStorage.getItem(ACTIVE_ROUTE_STORE);
       if(navigator.storage?.persist)navigator.storage.persist().then(granted=>{if(!granted&&durableStorageStatus.state==='saved')setDurableStorageStatus({state:'saved',backend:durableStorage.backend,message:'Device checkpoints active · keep a RouteHeat backup for uninstall or cleared browser data'});}).catch(()=>{});
-      if(result.recovered||durableHistoryRaw!=null){renderHistory();updateRecentlyDeletedSummary();scheduleHeatMapRender();}
-      return result;
+      if(result.recovered||durableHistoryRaw!=null){
+        renderHistory();
+        if($('#settingsModal')?.classList.contains('open'))updateRecentlyDeletedSummary();
+        scheduleHeatMapRender();
+      }
+      // This promise lives as long as the page. Don't pin the launch archive
+      // or a stale trail via the resolved promise after later saves or imports.
+      const {snapshot,...ready}=result;return ready;
     }catch(error){durableStorage={backend:'localStorage',capture:overrides=>Object.fromEntries(DURABLE_STORAGE_KEYS.map(key=>[key,overrides&&Object.prototype.hasOwnProperty.call(overrides,key)?overrides[key]:localStorage.getItem(key)])),commit:async()=>({backend:'localStorage',committed:false}),commitActive:async()=>({backend:'localStorage',committed:false}),stats:async()=>({backend:'localStorage',logicalBytes:0})};durableStorageReady=true;latestActiveRaw=localStorage.getItem(ACTIVE_ROUTE_STORE);setDurableStorageStatus({state:'degraded',backend:'localStorage',error,message:'Device journal unavailable · local save still active'});return{backend:'localStorage',source:'fallback',error};}
   }
   const deletionLedger = () => {
@@ -912,7 +920,7 @@
   function awardAreaTrophyMatch(saved,definitions){
     const key=[deliveryAreaDefinitionSignature(definitions),String(saved?.id||''),Number(saved?.revision)||0,Number(saved?.updatedAt)||0,saved?.stops?.length||0].join('|');if(awardAreaTrophyCache.has(key))return awardAreaTrophyCache.get(key);const primary=deliveryAreaBreakdown(saved,definitions).primaryArea,result=primary?{id:primary.id,stopShare:primary.stopShare}:null;if(awardAreaTrophyCache.size>=5000)awardAreaTrophyCache.clear();awardAreaTrophyCache.set(key,result);return result;
   }
-  const routePrimaryDeliveryArea=(saved,definitions=deliveryAreaDefinitions())=>deliveryAreaBreakdown(saved,definitions).primaryArea;
+  const routePrimaryDeliveryArea=(saved,definitions=deliveryAreaDefinitions())=>definitions.length?deliveryAreaBreakdown(saved,definitions).primaryArea:null;
   function implausibleTrackJump(first,second){
     if(!validMapPoint(first)||!validMapPoint(second))return false;
     const meters=distanceM(first,second),firstTime=Number(first.timestamp),secondTime=Number(second.timestamp),elapsedSeconds=(secondTime-firstTime)/1000;
@@ -1566,6 +1574,7 @@
     const target=Math.max(1,Number(plannedStops)||1),nowHour=new Date().getHours(),history=setup.history??intelligenceHistory(),all=history.filter(saved=>String(saved.id)!==String(excludeId)&&saved.stops?.length>=5).map(saved=>{const duration=activeMs(saved,saved.endedAt||Date.now()),count=saved.stops.length,paceValue=duration?pace(duration/count):0,rawHour=Math.abs(new Date(saved.startedAt).getHours()-nowHour),hourDistance=Math.min(rawHour,24-rawHour);return{saved,duration,count,pace:paceValue,hourDistance};}).filter(item=>item.pace>0),areaId=String(setup.areaId||''),areaPool=areaId?all.filter(item=>routePrimaryDeliveryArea(item)?.id===areaId):[],familyId=String(setup.familyId||''),familyPool=familyId?all.filter(item=>item.saved.routeFamily?.id===familyId):[],tolerance=Math.max(15,Math.round(target*.4)),sizePool=all.filter(item=>Math.abs((item.saved.plannedStops||item.count)-target)<=tolerance),pool=(areaPool.length?areaPool:familyPool.length?familyPool:sizePool.length?sizePool:all).sort((a,b)=>a.pace-b.pace||b.saved.startedAt-a.saved.startedAt);
     if(!pool.length)return null;let chosen;
     if(setup.difficulty==='adaptive'){const recent=pool.slice().sort((a,b)=>b.saved.startedAt-a.saved.startedAt).slice(0,5),recentMedian=medianNumber(recent.map(item=>item.pace)),targetPace=Number(setup.paceGoal)>0?Number(setup.paceGoal):recentMedian||medianNumber(pool.map(item=>item.pace));chosen=pool.slice().sort((a,b)=>Math.abs(a.pace-targetPace)-Math.abs(b.pace-targetPace)||Math.abs((a.saved.plannedStops||a.count)-target)-Math.abs((b.saved.plannedStops||b.count)-target)||a.hourDistance-b.hourDistance)[0];}else{const percentile={cruise:.25,standard:.5,expert:.75,'personal-best':1}[setup.difficulty]??.5,targetPace=percentileNumber(pool.map(item=>item.pace),percentile);chosen=pool.slice().sort((a,b)=>Math.abs(a.pace-targetPace)-Math.abs(b.pace-targetPace)||Math.abs((a.saved.plannedStops||a.count)-target)-Math.abs((b.saved.plannedStops||b.count)-target)||a.hourDistance-b.hourDistance)[0];}
+    if(setup.previewOnly)return{date:chosen.saved.startedAt,stopCount:chosen.count,pace:chosen.pace,difficultyLabel:GHOST_DIFFICULTY_LABELS[setup.difficulty]};
     const rank=Math.max(0,pool.findIndex(item=>item===chosen)),percentile=pool.length===1?100:Math.round(rank/(pool.length-1)*100),chosenArea=routePrimaryDeliveryArea(chosen.saved),sameArea=!!areaId&&chosenArea?.id===areaId,sameFamily=!!familyId&&chosen.saved.routeFamily?.id===familyId,difficultyLabel=GHOST_DIFFICULTY_LABELS[setup.difficulty];
     return{routeId:chosen.saved.id,date:chosen.saved.startedAt,stopCount:chosen.count,plannedStops:chosen.saved.plannedStops||chosen.count,duration:chosen.duration,pace:chosen.pace,rescueCount:routeRescuePhases(chosen.saved).length,curve:ghostCurve(chosen.saved),difficulty:setup.difficulty,difficultyLabel,comparableCount:pool.length,percentile,familyId:chosen.saved.routeFamily?.id||null,familyName:chosen.saved.routeFamily?familyDisplayName(chosen.saved.routeFamily):null,selectionReason:`${difficultyLabel} uses an actual ${sameArea?'same Delivery Area ':sameFamily?'similar GPS-pattern ':'comparable '}route near the ${percentile}th pace percentile.`};
   }
@@ -1599,6 +1608,37 @@
   function showNextAchievement(){clearTimeout(achievementTimer);achievementTimer=null;if(!achievementQueue.length)return;for(let i=achievementQueue.length-1;i>=0;i--){const a=achievementQueue[i];if(a.routeKey!=null&&a.routeKey!==String(route?.id)||Date.now()-a.queuedAt>12000)achievementQueue.splice(i,1);}if(!achievementQueue.length||document.hidden||route?.pausedAt||route&&!deliveryFeedbackEnabled){achievementQueue.length=0;return;}if(keepDriveClear()){const badge=achievementQueue.at(-1);achievementQueue.length=0;const item={group:'streak',badge:'✦',eyebrow:'ACHIEVEMENT UNLOCKED',title:badge.title,detail:badge.detail,priority:3};if(deliveryFeedbackEnabled&&route&&!route.pausedAt&&$('#driveView').classList.contains('active')&&Date.now()-Number(badge.queuedAt||0)<=12000){window.RouteHeatMoments.present(document,String(route.id),item);rememberDriveRouteMoment(item);}return;}const badge=achievementQueue.shift(),overlay=$('#achievementCelebration'),tier=badge.tier||'gold';overlay.className=`achievement-celebration ${tier} show`;overlay.dataset.awardId=String(badge.id||'');overlay.setAttribute('aria-hidden','false');$('#achievementCelebrationArt').innerHTML=awardArt(badge,'detail');$('#achievementCelebrationKicker').textContent=badge.milestone?'ROUTE MILESTONE':'ACHIEVEMENT UNLOCKED';$('#achievementCelebrationTitle').textContent=badge.title;$('#achievementCelebrationDetail').textContent=badge.detail;overlay.querySelector('.achievement-celebration-card>small').textContent=badge.milestone?'Keep the momentum going':'Saved to your lifetime trophy case';playAchievementSound();vibrate([90,45,90,45,180,60,240]);achievementTimer=setTimeout(hideAchievementCelebration,3900);}
   function queueAchievements(items,delay=720){items.filter(Boolean).forEach(item=>achievementQueue.push({...item,queuedAt:Date.now(),routeKey:route?String(route.id):null}));if(!items.length||achievementTimer||$('#achievementCelebration').classList.contains('show'))return;achievementTimer=setTimeout(showNextAchievement,delay);}
   function newAwardsBetween(before,after,liveOnly=false){const prior=new Set(before.unlocked.map(badge=>badge.id));return after.unlocked.filter(badge=>!prior.has(badge.id)&&(!liveOnly||LIVE_AWARD_IDS.has(badge.id)));}
+  // Ordinary stop taps used to recalculate the entire trophy room twice.
+  // Local badges can change only when this route crosses their threshold.
+  // Account for lifetime totals separately, then let the original definitions
+  // decide the actual winners (including deduplication and earlier records).
+  const liveArchiveTotals=new WeakMap();
+  function stopAwardChanges(history,before,after){
+    const full=()=>newAwardsBetween(awardSnapshot([...history,before]),awardSnapshot([...history,after]),true);
+    if(!history.length||history.some(s=>String(s.id)===String(after.id)))return full();
+    let totals=liveArchiveTotals.get(history);
+    const areaKey=s=>s.lat==null||s.lng==null?null:Math.round(s.lat/.01)+':'+Math.round(s.lng/.01);
+    const add=(a,s)=>{
+      a.stops++;a.locations+=stopLocations(s);
+      if(stopLocations(s)>1)a.multi++;
+      if(s.source==='auto')a.auto++;
+      if(a.areas.size<25){const k=areaKey(s);if(k!==null)a.areas.add(k);}
+    };
+    if(!totals){
+      totals={stops:0,locations:0,multi:0,auto:0,areas:new Set()};
+      for(const saved of window.RouteHeatPackageInsights?.dedupeRoutes(history)||history)
+        for(const s of saved.stops||[])add(totals,s);
+      liveArchiveTotals.set(history,totals);
+    }
+    const progress=saved=>{const v={...totals,areas:new Set(totals.areas)};for(const s of saved.stops||[])add(v,s);return v;};
+    const a=progress(before),b=progress(after),crosses=(name,marks)=>marks.some(m=>a[name]<m&&b[name]>=m);
+    if(crosses('locations',[100,250,500,1000,5000])||crosses('stops',[1000,5000,10000,25000,50000,100000,250000])||
+       crosses('multi',[1,25])||crosses('auto',[25])||(a.areas.size<25&&b.areas.size>=25))return full();
+    // No live stop award uses the driven polyline: Explorer uses stop fixes.
+    // Use copies so analytic normalization cannot mutate the active route.
+    const single=r=>awardSnapshot([{...r,track:[],trackBreakTimes:[],trackBreaks:[]}]);
+    return newAwardsBetween(single(before),single(after),true).length?full():[];
+  }
   function checkMilestones(suppressCelebration=false,history=intelligenceHistory(),actionAt=Date.now()){
     if(!route)return;
     const api=window.RouteHeatMoments,achieved=new Set(route.milestones||[]),count=route.stops.length,planned=route.plannedStops,notifications=[];
@@ -1845,13 +1885,13 @@
     return{...base,tone:'steady',icon:'⌁',title:deliveryFeedbackPhrase(['Route check-in','Section update','Current rhythm'],latest,'check'),detail:`Recent baseline ${formatInterval(baseline)} · your route rhythm is still taking shape.`};
   }
   function previousLocalDayKey(timestamp){const date=new Date(Number(timestamp)||Date.now());date.setHours(12,0,0,0);date.setDate(date.getDate()-1);return routeLocalDayKey(date.getTime());}
-  function exactPreviousDayRoutes(saved){const key=previousLocalDayKey(saved?.startedAt||Date.now()),id=String(saved?.id||'');return routes().filter(item=>item?.endedAt&&String(item.id)!==id&&routeLocalDayKey(item.startedAt)===key);}
+  function exactPreviousDayRoutes(saved){const key=previousLocalDayKey(saved?.startedAt||Date.now()),id=String(saved?.id||'');return intelligenceHistory().filter(item=>item?.endedAt&&String(item.id)!==id&&routeLocalDayKey(item.startedAt)===key);}
   function clockMinute(timestamp){const date=new Date(Number(timestamp)||0);return date.getHours()*60+date.getMinutes()+date.getSeconds()/60;}
   function coincidenceInsight(saved,latest,state){
     if(state.shownKeys.some(key=>key.startsWith('coincidence:'))||!validMapPoint(latest)||Number(latest.accuracy)>60)return null;const candidates=exactPreviousDayRoutes(saved).flatMap(item=>(item.stops||[]).map(stop=>({stop,item}))).filter(({stop})=>validMapPoint(stop)&&!(Number(stop.accuracy)>60));let best=null;for(const candidate of candidates){const meters=distanceM(latest,candidate.stop),minutes=Math.abs(clockMinute(latest.timestamp)-clockMinute(candidate.stop.timestamp));if(meters>35||minutes>8)continue;const score=meters+minutes*3;if(!best||score<best.score)best={...candidate,meters,minutes,score};}if(!best)return null;const key=`coincidence:${routeLocalDayKey(latest.timestamp)}:${best.item.id}:${best.stop.id}`;return{tone:'rare',icon:'✦',eyebrow:'ROUTE COINCIDENCE',title:'Same place, almost the same time',detail:`You completed a stop here within ${Math.max(1,Math.round(best.minutes))} minutes of yesterday’s clock time.`,metrics:[`${Math.round(best.meters)} m apart`,`${Math.max(1,Math.round(best.minutes))} min apart`],evidence:'Approximate match from trusted saved GPS · shown once per route',priority:5,key};
   }
   function liveHistoricalPaceModel(saved){
-    const history=routes().filter(item=>item?.endedAt&&String(item.id)!==String(saved?.id)),last=history.slice().sort((a,b)=>Number(b.updatedAt||b.endedAt)-Number(a.updatedAt||a.endedAt))[0],key=`${history.length}:${history.reduce((sum,item)=>sum+(item.stops?.length||0),0)}:${last?.id||''}:${last?.revision||0}`;if(liveRoadPaceCache.key===key)return liveRoadPaceCache.value;const activeValues=history.map(item=>{const ms=activeMs(item,item.endedAt);return item.stops?.length&&ms?pace(ms/item.stops.length):0;}).filter(Boolean),baseline=medianNumber(activeValues)||18,model=history.length?buildHistoricalPaceTrails(history,baseline,{pieceBudget:9000}):null;liveRoadPaceCache={key,value:model};return model;
+    const history=intelligenceHistory().filter(item=>item?.endedAt&&String(item.id)!==String(saved?.id)),last=history.slice().sort((a,b)=>Number(b.updatedAt||b.endedAt)-Number(a.updatedAt||a.endedAt))[0],key=`${history.length}:${history.reduce((sum,item)=>sum+(item.stops?.length||0),0)}:${last?.id||''}:${last?.revision||0}`;if(liveRoadPaceCache.key===key)return liveRoadPaceCache.value;const activeValues=history.map(item=>{const ms=activeMs(item,item.endedAt);return item.stops?.length&&ms?pace(ms/item.stops.length):0;}).filter(Boolean),baseline=medianNumber(activeValues)||18,model=history.length?buildHistoricalPaceTrails(history,baseline,{pieceBudget:9000}):null;liveRoadPaceCache={key,value:model};return model;
   }
   function historicalRoadInsight(saved,latest,state){
     if((saved.stops?.length||0)<5||!validMapPoint(latest)||Number(latest.accuracy)>60)return null;const points=trackPointSlots(saved).filter(point=>point&&Number(point.timestamp)<=Number(latest.timestamp)+30000),first=points.at(-2),second=points.at(-1);if(!first||!second||distanceM(first,second)<4||distanceM(first,second)>500)return null;const model=liveHistoricalPaceModel(saved);if(!model?.sections?.length||!Number.isFinite(model.referenceLatitude))return null;const rawKey=paceSectionKey(first,second,model.referenceLatitude),parts=rawKey.split(':').map(Number),byKey=model.byKey||new Map(model.sections.map(section=>[section.key,section]));let best=null;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let turn=-1;turn<=1;turn++){const direction=(parts[2]+turn+6)%6,section=byKey.get(`${parts[0]+dx}:${parts[1]+dy}:${direction}`);if(!section?.reliable)continue;if(!best||section.routeCount>best.routeCount||section.routeCount===best.routeCount&&section.samples.length>best.samples.length)best=section;}if(!best)return null;const key=`road:${best.key}`;if(state.shownKeys.includes(key))return null;const ratio=best.averagePace/Math.max(1,model.baseline),today=Number(latest.segmentMs)>0?pace(Number(latest.segmentMs)):0,kind=ratio>=1.12?'Historically quick road section':ratio<=.88?'Historically tougher road section':'Familiar road section',tone=ratio>=1.12?'positive':ratio<=.88?'notice':'data';return{tone,icon:'⌁',eyebrow:'FAMILIAR ROAD',title:kind,detail:`Your saved history averages ${best.averagePace.toFixed(1)} stops/hr through this approximate recorded section.`,metrics:[`${best.averagePace.toFixed(1)}/hr history`,today?`${today.toFixed(1)}/hr today`:`${best.samples.length} samples`],evidence:`${best.samples.length} observations across ${best.routeCount} routes · GPS section, not a street address`,priority:3,key};
@@ -2035,17 +2075,74 @@
     const health=healthSnapshot(),gpsReady=lastGpsAt&&Date.now()-lastGpsAt<=35000&&Number(lastGpsAccuracy)<=60,audioReady=!soundEnabled||fieldAudio?.status()==='ready',storageReady=durableStorageStatus.state==='saved'||durableStorageStatus.state==='recovered',cloudText=String($('#cloudText')?.textContent||''),cloudReady=navigator.onLine&&/synced|syncing/i.test(cloudText),batteryWarning=health.batteryKind==='error';
     return{version:1,checkedAt:Date.now(),gps:{state:gpsReady?(lastGpsAccuracy<=25?'ready':'warning'):'warning',label:gpsReady?health.gpsLabel:'Waiting for a fresh GPS fix'},audio:{state:audioReady?'ready':'warning',label:!soundEnabled?'Confirmation sound is off':audioReady?'Confirmation sound ready':'Tap check to unlock sound'},storage:{state:storageReady?'ready':durableStorageStatus.state==='error'?'error':'warning',label:durableStorageStatus.backend==='indexedDB'?'Transactional device journal ready':durableStorageStatus.message||'Local device save active'},cloud:{state:cloudReady?'ready':navigator.onLine?'warning':'warning',label:cloudReady?cloudText:navigator.onLine?'Cloud backup not yet verified':'Offline · finished routes will sync later'},battery:{state:batteryWarning?'warning':'ready',label:health.batteryLabel}};
   }
-  function renderPreRouteForecast(){
+  // The preview is optional; only Start reads and commits the actual form.
+  // Don't normalize years of saved GPS data on a numeric keyboard event.
+  let goalPreviewTimer=0,goalPreviewIdle=0,goalPreviewRevision=0,goalSheetRevision=0;
+  function cancelGoalPreview(){
+    ++goalPreviewRevision;
+    clearTimeout(goalPreviewTimer);goalPreviewTimer=0;
+    if(goalPreviewIdle)window.cancelIdleCallback?.(goalPreviewIdle);
+    goalPreviewIdle=0;
+  }
+  function scheduleGoalPreview(delay=420){
+    cancelGoalPreview();
+    const modal=$('#goalModal'),revision=goalPreviewRevision;
+    if(!modal.classList.contains('open'))return;
+    const deliver=()=>{
+      if(revision!==goalPreviewRevision||route||!modal.classList.contains('open'))return;
+      goalPreviewIdle=0;
+      renderRouteSetupIntelligence();
+    };
+    goalPreviewTimer=setTimeout(()=>{
+      if(revision!==goalPreviewRevision)return;
+      goalPreviewTimer=0;
+      if(typeof window.requestIdleCallback==='function')goalPreviewIdle=window.requestIdleCallback(deliver,{timeout:300});
+      else deliver();
+    },delay);
+  }
+  function onGoalPreviewChange(event){
+    if(event.type==='change'){
+      const enabled=$('#ghostEnabledInput').checked;
+      $('#ghostDifficultyInput').disabled=!enabled;
+      if(!enabled)$('#ghostSetupSummary').textContent='Ghost Run off for this route. You can still review pace and ETA.';
+      scheduleGoalPreview(0);
+    }else scheduleGoalPreview();
+  }
+  // Package entry does not affect the prediction. Only postpone a pending one.
+  $('#totalPackagesInput')?.addEventListener('input',()=>{if(goalPreviewTimer||goalPreviewIdle)scheduleGoalPreview();});
+  function beginGoalPreview(modal,event){
+    const sheet=modal.querySelector('.goal-modal-card'),epoch=++goalSheetRevision;
+    const enabled=$('#ghostEnabledInput').checked;
+    $('#ghostDifficultyInput').disabled=!enabled;
+    $('#ghostSetupSummary').textContent=enabled?'Checking saved routes…':'Ghost Run off for this route. You can still review pace and ETA.';
+    $('#preRouteForecastRange').textContent='Checking route plan…';
+    $('#preRouteForecastFactors').textContent='Pace goal and planned stops';
+    $('#preRouteForecastConfidence').textContent='Waiting';
+    $('#preRouteForecastConfidence').className='eta-confidence waiting';
+    const opener=document.activeElement;
+    // Paint the target fields before optional sections and never move focus off
+    // a field the driver has already chosen while the sheet was opening.
+    const staged=event?.detail>0;
+    sheet.classList.toggle('target-fields-first',staged);
+    if(!staged)$('#paceGoalInput').focus({preventScroll:true});
+    else requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(epoch!==goalSheetRevision||!modal.classList.contains('open'))return;
+      sheet.classList.remove('target-fields-first');
+      if(document.activeElement===opener||document.activeElement===document.body)$('#paceGoalInput').focus({preventScroll:true});
+    }));
+    scheduleGoalPreview();
+  }
+  function renderPreRouteForecast(history,prediction){
     const range=$('#preRouteForecastRange'),confidence=$('#preRouteForecastConfidence'),factors=$('#preRouteForecastFactors');if(!range&&!confidence&&!factors)return;
-    const now=Date.now(),planned=Math.max(1,Number($('#plannedStopsInput')?.value)||100),paceGoal=Math.max(1,Number($('#paceGoalInput')?.value)||20),prediction=predictRouteFamily(planned),sample={id:'setup-preview',startedAt:now,plannedStops:planned,paceGoal,stops:[],totes:[],track:[],pauses:[],phases:[{id:'phase-main',type:'original',startedAt:now}],routeFamily:prediction?.family||null},eta=etaEstimate(sample,now);
+    const now=Date.now(),planned=Math.max(1,Number($('#plannedStopsInput')?.value)||100),paceGoal=Math.max(1,Number($('#paceGoalInput')?.value)||20),sample={id:'setup-preview',startedAt:now,plannedStops:planned,paceGoal,stops:[],totes:[],track:[],pauses:[],phases:[{id:'phase-main',type:'original',startedAt:now}],routeFamily:prediction?.family||null},eta=etaEstimate(sample,now,history);
     if(range)range.textContent=eta?.label||'Waiting for route plan';if(confidence){confidence.textContent=eta?`${eta.confidence} confidence`:'No forecast yet';confidence.className=`eta-confidence ${eta?.confidence||'waiting'}`;}if(factors)factors.textContent=eta?.historyCount?`${eta.historyCount} comparable route${eta.historyCount===1?'':'s'} · ${planned} planned stops`:`Pace goal + ${planned} planned stops · history will tighten the range`;
   }
   function renderRouteReadiness(snapshot=readinessSnapshot()){
     const container=$('#routeReadiness'),summary=$('#routeReadinessSummary'),list=$('#routeReadinessList');if(container)container.dataset.state=Object.values(snapshot).some(item=>item?.state==='error')?'error':Object.values(snapshot).some(item=>item?.state==='warning')?'warning':'ready';
     const checks=['gps','audio','storage','cloud'],ready=checks.filter(key=>snapshot[key]?.state==='ready').length;if(summary)summary.textContent=ready===checks.length?'Ready to protect and track this route':`${ready} of ${checks.length} checks ready · route can still start`;
-    checks.forEach(key=>{const item=list?.querySelector(`[data-readiness="${key}"]`)||document.querySelector(`[data-readiness="${key}"]`);if(!item)return;item.dataset.state=snapshot[key].state;const copy=item.querySelector('small')||item.querySelector('span:last-child');if(copy)copy.textContent=snapshot[key].label;});renderPreRouteForecast();return snapshot;
+    checks.forEach(key=>{const item=list?.querySelector(`[data-readiness="${key}"]`)||document.querySelector(`[data-readiness="${key}"]`);if(!item)return;item.dataset.state=snapshot[key].state;const copy=item.querySelector('small')||item.querySelector('span:last-child');if(copy)copy.textContent=snapshot[key].label;});return snapshot;
   }
-  async function runReadinessCheck(){getPosition(false);if(soundEnabled)await primeAudio();await updateStorageEstimate();renderRouteReadiness();toast('Route readiness refreshed');}
+  async function runReadinessCheck(){getPosition(false);if(soundEnabled)await primeAudio();await updateStorageEstimate();renderRouteReadiness();scheduleGoalPreview(0);toast('Route readiness refreshed');}
   let settingsOpenEpoch=0,settingsSectionObserver=null;
   function cancelSettingsSections(){settingsOpenEpoch++;settingsSectionObserver?.disconnect();settingsSectionObserver=null;}
   function readSettingsSections(epoch){
@@ -2096,7 +2193,7 @@
   }
   function parseRouteScanText(){const parsed=window.RouteHeatIntake?.parse($('#routeScanText')?.value||'');if(!parsed)return;writeRouteScanReview(parsed);routeScanProgress(parsed.capturedCount?`${parsed.capturedCount} values found`:'No route values found',parsed.capturedCount?'Review every number below before applying.':'Paste the visible summary labels and numbers, then try again.',parsed.capturedCount?'ready':'error');}
   async function scanRouteSummaryImage(file){if(!file)return;if(routeScanObjectUrl)URL.revokeObjectURL(routeScanObjectUrl);routeScanObjectUrl=URL.createObjectURL(file);const preview=$('#routeScanPreview');preview.src=routeScanObjectUrl;preview.hidden=false;$('#applyRouteScan').disabled=true;routeScanProgress('Preparing private scan','The screenshot stays on this device.','scanning');try{const result=await window.RouteHeatIntake.recognizeImage(file,progress=>{const percent=Math.round(Math.max(0,Math.min(1,Number(progress?.progress)||0))*100),stage=progress?.stage==='library'?'Loading private reader':progress?.stage==='image'?'Preparing screenshot':'Reading route summary';routeScanProgress(stage,progress?.status==='ready'?'Reader ready':`${progress?.status||'working'}${percent?` · ${percent}%`:''}`,'scanning');});if(!$('#routeScanModal').classList.contains('open'))return;$('#routeScanText').value=result.text||'';writeRouteScanReview(result.parsed);routeScanProgress(result.parsed.capturedCount?`${result.parsed.capturedCount} values found`:'Scan needs a little help',result.parsed.capturedCount?'Compare them with the screenshot and edit anything that is off.':'Use Apple Live Text or type the numbers into the review fields.',result.parsed.capturedCount?'ready':'error');}catch(error){console.warn('[RouteHeat] Private screenshot intake unavailable',error);routeScanProgress('Screenshot could not be read',navigator.onLine?'Use Apple Live Text or enter the numbers below.':'The first scan needs internet; paste or enter the visible numbers instead.','error');toast('Scan unavailable · manual review is ready');}}
-  function applyRouteScan(){const checked=readRouteScanReview();if(!checked.valid){writeRouteScanReview({...checked,confidenceLevel:'low',confidence:0});toast(checked.errors?.[0]||'Enter at least one route number');return;}const fields=checked.fields,contradiction=checked.warnings.some(message=>/does not match|greater than|lower than/i.test(message));pendingRouteIntake=normalizeRouteIntake({...fields,source:$('#routeScanImage')?.files?.length?'screenshot':'pasted-text',capturedAt:Date.now(),confidence:contradiction?'low':checked.capturedCount>=5?'high':'medium'});if(fields.stops!=null)$('#plannedStopsInput').value=String(Math.max(1,fields.stops));if(fields.totalPackages!=null)$('#totalPackagesInput').value=String(fields.totalPackages);const applied=$('#routeScanApplied'),parts=[];if(fields.stops!=null)parts.push(`${fields.stops} stops`);if(fields.totalLocations!=null)parts.push(`${fields.totalLocations} locations`);if(fields.multiLocationStops!=null)parts.push(`${fields.multiLocationStops} multis`);if(fields.totalPackages!=null)parts.push(`${fields.totalPackages} packages`);applied.textContent=`Summary applied · ${parts.join(' · ')||`${checked.capturedCount} values saved`}`;applied.hidden=false;renderRouteSetupIntelligence();closeRouteScan(false);setTimeout(()=>$('#plannedStopsInput').focus(),0);toast('Route summary applied · review before starting');}
+  function applyRouteScan(){const checked=readRouteScanReview();if(!checked.valid){writeRouteScanReview({...checked,confidenceLevel:'low',confidence:0});toast(checked.errors?.[0]||'Enter at least one route number');return;}const fields=checked.fields,contradiction=checked.warnings.some(message=>/does not match|greater than|lower than/i.test(message));pendingRouteIntake=normalizeRouteIntake({...fields,source:$('#routeScanImage')?.files?.length?'screenshot':'pasted-text',capturedAt:Date.now(),confidence:contradiction?'low':checked.capturedCount>=5?'high':'medium'});if(fields.stops!=null)$('#plannedStopsInput').value=String(Math.max(1,fields.stops));if(fields.totalPackages!=null)$('#totalPackagesInput').value=String(fields.totalPackages);const applied=$('#routeScanApplied'),parts=[];if(fields.stops!=null)parts.push(`${fields.stops} stops`);if(fields.totalLocations!=null)parts.push(`${fields.totalLocations} locations`);if(fields.multiLocationStops!=null)parts.push(`${fields.multiLocationStops} multis`);if(fields.totalPackages!=null)parts.push(`${fields.totalPackages} packages`);applied.textContent=`Summary applied · ${parts.join(' · ')||`${checked.capturedCount} values saved`}`;applied.hidden=false;scheduleGoalPreview(0);closeRouteScan(false);setTimeout(()=>$('#plannedStopsInput').focus(),0);toast('Route summary applied · review before starting');}
 
   function renderAtmosphereCard(saved,selector){const card=$(selector),api=window.RouteHeatAtmosphere;if(!card||!saved||!api)return;const request=atmosphereRequests.get(String(saved.id));let state=request?.status||(!atmosphereEnabled?'off':'idle'),message=request?.message||'';if(state==='idle'&&!saved.atmosphere){if(!api.coarseRoutePoint(saved)){state='error';message='A trustworthy GPS trail or mapped stop is needed.';}else if(!navigator.onLine){state='error';message='Connect to the internet to build the full-route weather report.';}}api.renderCard(card,saved,{units:distanceUnits,state,message});}
   function syncReportAtmosphereText(saved){if(!saved||String(saved.id)!==String(reportRouteId))return;const phrase=window.RouteHeatAtmosphere?.shortPhrase(saved.atmosphere,distanceUnits)||'';reportText=reportBaseText+(phrase?' · '+phrase:'');}
@@ -2104,7 +2201,7 @@
   async function requestRouteAtmosphere(routeId,{automatic=false}={}){
     routeId=String(routeId||'');const atmosphereApi=window.RouteHeatAtmosphere;
     if(!routeId||!atmosphereApi||automatic&&!atmosphereEnabled||atmosphereRequests.get(routeId)?.status==='loading')return false;
-    const original=routes().find(saved=>String(saved.id)===routeId);if(!original?.endedAt)return false;
+    const original=(automatic?intelligenceHistory():routes()).find(saved=>String(saved.id)===routeId);if(!original?.endedAt)return false;
     if(!atmosphereApi.coarseRoutePoint(original)){atmosphereRequests.set(routeId,{status:'error',message:'A trustworthy GPS trail or mapped stop is needed.'});renderOpenAtmosphereCards(routeId);return false;}
     if(!navigator.onLine){atmosphereRequests.set(routeId,{status:'error',message:'Connect to the internet to add modeled conditions.'});renderOpenAtmosphereCards(routeId);return false;}
     const previousAttempt=atmosphereAttemptedThisSession.get(routeId),attemptAt=Date.now();
@@ -2112,7 +2209,13 @@
     atmosphereRequests.set(routeId,{status:'loading',message:'Matching route hours to up to three rounded areas.'});renderOpenAtmosphereCards(routeId);
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
     try{
-      const atmosphere=await atmosphereApi.fetchForRoute(original,{signal:controller.signal}),all=routes().slice(),index=all.findIndex(saved=>String(saved.id)===routeId);if(index<0)return false;
+      const atmosphere=await atmosphereApi.fetchForRoute(original,{signal:controller.signal});
+      // A passive response that outlived the idle window must not re-write the
+      // archive under numeric entry or an active/recovering shift.
+      if(automatic&&(!atmosphereEnabled||weatherBackfillBusy())){
+        atmosphereRequests.delete(routeId);atmosphereAttemptedThisSession.delete(routeId);renderOpenAtmosphereCards(routeId);return false;
+      }
+      const all=routes().slice(),index=all.findIndex(saved=>String(saved.id)===routeId);if(index<0)return false;
       const saved=cloneRouteData(all[index]);if(atmosphereApi.fingerprint(saved)!==atmosphere.fingerprint)throw new Error('Route changed during atmosphere lookup');
       // An observation may have been added, changed, or removed during this lookup.
       saved.atmosphere=atmosphereApi.withObservation(atmosphere,saved.atmosphere?.observation);touchRoute(saved,true);all[index]=saved;
@@ -2125,13 +2228,22 @@
       atmosphereRequests.set(routeId,{status:'error',message});renderOpenAtmosphereCards(routeId);if(!automatic)toast(message);return false;
     }finally{clearTimeout(timeout);}
   }
+  let weatherIdleTimer=0,weatherIdleAfter=performance.now()+6000;
+  const weatherBackfillBusy=()=>route||pendingRecoveryRoute||routeFinishing||document.visibilityState==='hidden'||!!$('#goalModal.open,#recoveryModal.open,#writerConflictModal.open,#experienceChoice[open],#launchScreen:not(.hide)');
   async function resumeAutomaticAtmosphereQueue({manual=false}={}){
     if(manual||Date.now()-atmosphereBudgetAt>=86400000){atmosphereBackfillRemaining=manual?50:8;atmosphereBudgetAt=Date.now();if(manual)atmosphereAttemptedThisSession.clear();}
     if(atmosphereQueueRunning||!atmosphereEnabled||!window.RouteHeatAtmosphere||!navigator.onLine||route||document.visibilityState==='hidden'||atmosphereBackfillRemaining<=0)return;
-    const next=routes().filter(saved=>saved.endedAt&&(atmosphereAttemptedThisSession.get(String(saved.id))?.nextAttemptAt||0)<=Date.now()&&window.RouteHeatAtmosphere.needsRefresh(saved)&&window.RouteHeatAtmosphere.coarseRoutePoint(saved)).sort((a,b)=>Number(b.startedAt)-Number(a.startedAt))[0];if(!next)return;
+    clearTimeout(weatherIdleTimer);weatherIdleTimer=0;
+    const idleWait=manual?0:weatherIdleAfter-performance.now();
+    if(weatherBackfillBusy()||idleWait>0){
+      weatherIdleTimer=setTimeout(()=>resumeAutomaticAtmosphereQueue(),Math.max(3000,idleWait));return;
+    }
+    // Evaluate the newest candidate first. Don't run geometry checks for
+    // every old route, then throw all but one result away.
+    const next=intelligenceHistory().slice().sort((a,b)=>Number(b.startedAt)-Number(a.startedAt)).find(saved=>saved.endedAt&&(atmosphereAttemptedThisSession.get(String(saved.id))?.nextAttemptAt||0)<=Date.now()&&window.RouteHeatAtmosphere.needsRefresh(saved)&&window.RouteHeatAtmosphere.coarseRoutePoint(saved));if(!next)return;
     atmosphereQueueRunning=true;atmosphereBackfillRemaining--;
     try{await requestRouteAtmosphere(next.id,{automatic:true});}finally{atmosphereQueueRunning=false;}
-    if(atmosphereBackfillRemaining>0)setTimeout(()=>resumeAutomaticAtmosphereQueue(),450);
+    if(atmosphereBackfillRemaining>0)weatherIdleTimer=setTimeout(()=>resumeAutomaticAtmosphereQueue(),2500);
   }
   function saveAtmosphereObservation(routeId,observation){
     const api=window.RouteHeatAtmosphere,all=routes().slice(),index=all.findIndex(saved=>String(saved.id)===String(routeId));if(index<0||!api)return false;
@@ -2140,7 +2252,7 @@
     saved.atmosphere=updated;touchRoute(saved,true);all[index]=saved;if(!saveRoutes(all)){toast('Could not save the observation. Try again after freeing device storage.');return false;}
     window.dispatchEvent(new CustomEvent('routeheat:route-saved',{detail:{route:saved,source:'atmosphere'}}));renderHistory();renderOpenAtmosphereCards(routeId);toast(observation?'Your weather observation is saved':'Weather observation removed');return true;
   }
-  function openWhatsNew(force=false){if(!force&&(route||document.querySelector('.modal.open')))return false;whatsNewReturnFocus=document.activeElement;try{localStorage.setItem(WHATS_NEW_STORE,'11.2.1');}catch{}const modal=$('#whatsNewModal'),closeButton=$('#closeWhatsNew'),doneButton=$('#doneWhatsNew');closeButton.onclick=()=>closeWhatsNew();doneButton.onclick=()=>closeWhatsNew();modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>doneButton.focus(),0);return true;}
+  function openWhatsNew(force=false){if(!force&&(route||document.querySelector('.modal.open')))return false;whatsNewReturnFocus=document.activeElement;try{localStorage.setItem(WHATS_NEW_STORE,'11.2.2');}catch{}const modal=$('#whatsNewModal'),closeButton=$('#closeWhatsNew'),doneButton=$('#doneWhatsNew');closeButton.onclick=()=>closeWhatsNew();doneButton.onclick=()=>closeWhatsNew();modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-scroll-locked');setTimeout(()=>doneButton.focus(),0);return true;}
   function closeWhatsNew(restoreFocus=true){const modal=$('#whatsNewModal'),focus=whatsNewReturnFocus;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');whatsNewReturnFocus=null;if(!document.querySelector('.modal.open'))document.body.classList.remove('modal-scroll-locked');if(restoreFocus&&focus?.isConnected&&focus.getClientRects().length)setTimeout(()=>focus.focus(),0);}
   // Release notes are available in Settings. Do not put a timed modal over the first navigation gesture.
   function renderOrchestraCard(saved,selector,{compact=false}={}){const card=$(selector);if(!card||!saved||!window.RouteHeatOrchestra)return;card.innerHTML=window.RouteHeatOrchestra.renderCard(saved,{compact});card.hidden=false;}
@@ -2254,7 +2366,7 @@
       if(better(saved,chosenSaved)){chosenSaved=saved;chosenSnapshot=snapshot;}
     }
     if(!journal.length||!chosenSaved||chosenSaved.endedAt)return null;
-    const relevantBaseline=baseline.filter(saved=>sameRoute(saved,anchor)),finishedCopies=routes().filter(saved=>saved?.endedAt&&sameRoute(saved,anchor));
+    const relevantBaseline=baseline.filter(saved=>sameRoute(saved,anchor)),finishedCopies=intelligenceHistory().filter(saved=>saved?.endedAt&&sameRoute(saved,anchor));
     const strongestFinished=finishedCopies.reduce((best,saved)=>better(saved,best)?saved:best,null);if(strongestFinished){const finishedProgress=progress(strongestFinished),unfinishedProgress=progress(chosenSaved);if(explicitlyReducedAfter(strongestFinished,chosenSaved)||finishedProgress.stops>=unfinishedProgress.stops)return null;}
     const chosenKeys=new Set((chosenSaved.stops||[]).map(stopKey).filter(Boolean)),chosenN=chosenSaved.stops?.length||0;
     let selected=null,points=chosenSaved.track?.length||0;
@@ -2295,7 +2407,7 @@
     if(!pendingRecoveryRoute||recoveryBusy)return;
     recoveryBusy=true;const saved=pendingRecoveryRoute;
     try{if(!await freshRecoveryClaim(saved))return;
-      if(routes().some(item=>String(item.id)===String(saved.id)))saved.reopenedForRescue=true;
+      if(intelligenceHistory().some(item=>String(item.id)===String(saved.id)))saved.reopenedForRescue=true;
       route=saved;pendingRecoveryRoute=null;pendingRecoverySource='active';recoveryMirror=null;startRouteSession(true,true);
     }catch{toast('Could not verify the current draft. Keep this window open and retry while parked.');}finally{recoveryBusy=false;}
   }
@@ -2329,10 +2441,10 @@
   function renderToteAssistant(){
     const model=toteAssistantModel();['','drive'].forEach(prefix=>{const cap=prefix?'Drive':'',card=$(`#${prefix?'driveToteAssistant':'toteAssistant'}`),title=$(`#${prefix?'driveToteAssistantTitle':'toteAssistantTitle'}`),message=$(`#${prefix?'driveToteAssistantMessage':'toteAssistantMessage'}`),progress=$(`#${prefix?'driveToteAssistantProgress':'toteAssistantProgress'}`),action=$(`#${prefix?'driveToteAssistantAction':'toteAssistantAction'}`);if(!card)return;card.hidden=!route;if(!model)return;if(title)title.textContent=model.currentTote?`Tote ${model.currentTote} · ${model.used} stops used`:'Ready for Tote 1';if(message)message.textContent=!model.currentTote?'Mark the first tote when you open it.':!model.ready?'RouteHeat is learning your typical tote size.':model.remaining>0?`About ${model.remaining} stop${model.remaining===1?'':'s'} until your personal ${model.baseline}-stop tote baseline.`:`This tote has reached your ${model.baseline}-stop personal baseline.`;if(progress){progress.max=Math.max(1,model.baseline||1);progress.value=Math.min(progress.max,model.used);progress.setAttribute('aria-valuetext',model.ready?`${model.used} of ${model.baseline} typical stops`:`${model.used} stops in this tote`);}if(action){action.textContent=model.currentTote?`Finish Tote ${model.currentTote} · Open ${model.currentTote+1}`:'Open Tote 1';action.disabled=!!route?.pausedAt;}});
   }
-  function predictRouteFamily(plannedStops){const history=intelligenceHistory().filter(saved=>saved.routeFamily?.id&&saved.stops?.length),target=Math.max(1,Number(plannedStops)||1);if(!history.length)return null;const grouped=new Map();history.forEach(saved=>{const id=saved.routeFamily.id,group=grouped.get(id)||{family:saved.routeFamily,routes:[]};group.routes.push(saved);grouped.set(id,group);});const ranked=[...grouped.values()].map(group=>{const planned=medianNumber(group.routes.map(saved=>Number(saved.plannedStops)||saved.stops.length)),countMatch=Math.min(planned,target)/Math.max(planned,target),latest=Math.max(...group.routes.map(saved=>Number(saved.startedAt)||0)),ageDays=Math.max(0,(Date.now()-latest)/86400000),recency=Math.max(0,1-ageDays/90),lastRoute=group.routes.slice().sort((a,b)=>b.startedAt-a.startedAt)[0],startPoint=normalizedMapPoint(lastRoute?.phases?.[0])||normalizedMapPoint(lastRoute?.track?.map(trackPoint)?.find(Boolean)),nearStart=lastKnownPosition&&startPoint?Math.max(0,1-distanceM(lastKnownPosition,startPoint)/25000):0,score=countMatch*.62+recency*.23+nearStart*.15;return{family:group.family,count:group.routes.length,score,confidence:Math.min(.76,.34+score*.34+Math.min(.08,group.routes.length*.02))};}).sort((a,b)=>b.score-a.score||b.count-a.count);return ranked[0]||null;}
-  function renderRouteSetupIntelligence(){const ghostToggle=$('#ghostEnabledInput'),difficultyInput=$('#ghostDifficultyInput'),summary=$('#ghostSetupSummary'),familyPreview=$('#routeFamilyPreview'),planned=Math.max(1,Number($('#plannedStopsInput')?.value)||100),paceGoal=Math.max(1,Number($('#paceGoalInput')?.value)||20),settings={enabled:ghostToggle?ghostToggle.checked:true,difficulty:normalizeGhostDifficulty(difficultyInput?.value)},prediction=predictRouteFamily(planned),areaHint=deliveryAreaMatch(lastKnownPosition)?.area;if(difficultyInput)difficultyInput.disabled=!settings.enabled;if(familyPreview)familyPreview.textContent=areaHint?`Near ${areaHint.name} · saved boundaries will refine comparisons`:prediction?`Likely similar route pattern · ${confidenceLabel(prediction.confidence)} confidence · GPS stops will confirm`:'A similar route pattern will be identified after enough GPS stops.';renderPreRouteForecast();if(!summary)return;if(!settings.enabled){summary.textContent='Ghost Run off for this route. You can still review pace and ETA.';return;}const ghost=selectGhostSnapshot(planned,null,{...settings,paceGoal,areaId:areaHint?.id||null,familyId:prediction?.confidence>=.58?prediction.family.id:null});summary.textContent=ghost?`${ghost.difficultyLabel}: ${dateLabel(ghost.date)} · ${ghost.stopCount} stops · ${ghost.pace.toFixed(1)}/hr · actual saved route${areaHint?` · ${areaHint.name}`:''}`:'Complete at least one 5-stop route to unlock a real Ghost reference.';}
-  function openGoalSetup(){if(window.RouteHeatBasicDrive?.effective(route)==='basic'){window.RouteHeatBasicDrive.goDrive();paintBasicExperience();return;}const saved=JSON.parse(localStorage.getItem('routeheat.goals')||'null');if(saved){$('#paceGoalInput').value=saved.pace;$('#plannedStopsInput').value=saved.stops;}const packagesInput=$('#totalPackagesInput'),modal=$('#goalModal'),ghostSetup=readGhostSetup(),ghostToggle=$('#ghostEnabledInput'),difficultyInput=$('#ghostDifficultyInput');if(!modal.classList.contains('open')){goalReturnFocus=document.activeElement;pendingRouteIntake=null;if($('#routeScanApplied'))$('#routeScanApplied').hidden=true;}if(packagesInput)packagesInput.value='';if(ghostToggle)ghostToggle.checked=ghostSetup.enabled;if(difficultyInput)difficultyInput.value=ghostSetup.difficulty;selectedContextTags=new Set();modal.classList.add('open');modal.setAttribute('aria-hidden','false');renderRouteContextTags();renderAutoTrainingStatus();renderRouteReadiness();renderRouteSetupIntelligence();setTimeout(()=>$('#paceGoalInput').focus(),0);}
-  function closeGoalSetup(restoreFocus=true){const modal=$('#goalModal'),focus=goalReturnFocus;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');goalReturnFocus=null;if(restoreFocus&&focus?.isConnected&&focus.getClientRects().length)setTimeout(()=>focus.focus(),0);}
+  function predictRouteFamily(plannedStops,source=intelligenceHistory()){const history=source.filter(saved=>saved.routeFamily?.id&&saved.stops?.length),target=Math.max(1,Number(plannedStops)||1);if(!history.length)return null;const grouped=new Map();history.forEach(saved=>{const id=saved.routeFamily.id,group=grouped.get(id)||{family:saved.routeFamily,routes:[]};group.routes.push(saved);grouped.set(id,group);});const ranked=[...grouped.values()].map(group=>{const planned=medianNumber(group.routes.map(saved=>Number(saved.plannedStops)||saved.stops.length)),countMatch=Math.min(planned,target)/Math.max(planned,target),latest=Math.max(...group.routes.map(saved=>Number(saved.startedAt)||0)),ageDays=Math.max(0,(Date.now()-latest)/86400000),recency=Math.max(0,1-ageDays/90),lastRoute=group.routes.slice().sort((a,b)=>b.startedAt-a.startedAt)[0],startPoint=normalizedMapPoint(lastRoute?.phases?.[0])||normalizedMapPoint(trackPoint(lastRoute?.track?.[0])),nearStart=lastKnownPosition&&startPoint?Math.max(0,1-distanceM(lastKnownPosition,startPoint)/25000):0,score=countMatch*.62+recency*.23+nearStart*.15;return{family:group.family,count:group.routes.length,score,confidence:Math.min(.76,.34+score*.34+Math.min(.08,group.routes.length*.02))};}).sort((a,b)=>b.score-a.score||b.count-a.count);return ranked[0]||null;}
+  function renderRouteSetupIntelligence(){const ghostToggle=$('#ghostEnabledInput'),difficultyInput=$('#ghostDifficultyInput'),summary=$('#ghostSetupSummary'),familyPreview=$('#routeFamilyPreview'),planned=Math.max(1,Number($('#plannedStopsInput')?.value)||100),paceGoal=Math.max(1,Number($('#paceGoalInput')?.value)||20),settings={enabled:ghostToggle?ghostToggle.checked:true,difficulty:normalizeGhostDifficulty(difficultyInput?.value)},history=intelligenceHistory(),prediction=predictRouteFamily(planned,history),areaHint=deliveryAreaMatch(lastKnownPosition)?.area;if(difficultyInput)difficultyInput.disabled=!settings.enabled;if(familyPreview)familyPreview.textContent=areaHint?`Near ${areaHint.name} · saved boundaries will refine comparisons`:prediction?`Likely similar route pattern · ${confidenceLabel(prediction.confidence)} confidence · GPS stops will confirm`:'A similar route pattern will be identified after enough GPS stops.';renderPreRouteForecast(history,prediction);if(!summary)return;if(!settings.enabled){summary.textContent='Ghost Run off for this route. You can still review pace and ETA.';return;}const ghost=selectGhostSnapshot(planned,null,{...settings,history,previewOnly:true,paceGoal,areaId:areaHint?.id||null,familyId:prediction?.confidence>=.58?prediction.family.id:null});summary.textContent=ghost?`${ghost.difficultyLabel}: ${dateLabel(ghost.date)} · ${ghost.stopCount} stops · ${ghost.pace.toFixed(1)}/hr · actual saved route${areaHint?` · ${areaHint.name}`:''}`:'Complete at least one 5-stop route to unlock a real Ghost reference.';}
+  function openGoalSetup(event){if(window.RouteHeatBasicDrive?.effective(route)==='basic'){window.RouteHeatBasicDrive.goDrive();paintBasicExperience();return;}const saved=JSON.parse(localStorage.getItem('routeheat.goals')||'null');if(saved){$('#paceGoalInput').value=saved.pace;$('#plannedStopsInput').value=saved.stops;}const packagesInput=$('#totalPackagesInput'),modal=$('#goalModal'),ghostSetup=readGhostSetup(),ghostToggle=$('#ghostEnabledInput'),difficultyInput=$('#ghostDifficultyInput');if(!modal.classList.contains('open')){goalReturnFocus=document.activeElement;pendingRouteIntake=null;if($('#routeScanApplied'))$('#routeScanApplied').hidden=true;}if(packagesInput)packagesInput.value='';if(ghostToggle)ghostToggle.checked=ghostSetup.enabled;if(difficultyInput)difficultyInput.value=ghostSetup.difficulty;selectedContextTags=new Set();modal.classList.add('open');modal.setAttribute('aria-hidden','false');renderRouteContextTags();renderAutoTrainingStatus();renderRouteReadiness();beginGoalPreview(modal,event);}
+  function closeGoalSetup(restoreFocus=true){cancelGoalPreview();++goalSheetRevision;const modal=$('#goalModal'),focus=goalReturnFocus;if(modal.classList.contains('open'))modal.querySelector('.goal-modal-card').scrollTop=0;modal.classList.remove('open');modal.querySelector('.goal-modal-card').classList.remove('target-fields-first');modal.setAttribute('aria-hidden','true');goalReturnFocus=null;if(restoreFocus&&focus?.isConnected&&focus.getClientRects().length)setTimeout(()=>focus.focus(),0);}
   function paintBasicExperience(){
     const basic=window.RouteHeatBasicDrive;if(!basic)return false;
     const on=basic.effective(route)==='basic',visible=on&&$('#driveView').classList.contains('active');
@@ -2486,7 +2598,7 @@
     if(!route||route.pausedAt||routeFinishing||!ensureRouteWriter()) return null;const actionAt=Date.now();if(source==='suggested'&&serviceTiming?.suggestionId&&route.stops.some(s=>s.suggestionId===serviceTiming.suggestionId))return null;const pendingSuggestionId=source==='suggested'?null:String(pendingAutoSuggestion?.id||'');route=normalizeRouteData(route);const prev=route.stops.at(-1),requestedAt=(source==='auto'||source==='suggested')?Number(serviceTiming?.detectedAt):NaN,now=Number.isFinite(requestedAt)?Math.max(Number(route.startedAt)||0,Number(prev?.timestamp||0)+1,Math.min(actionAt,requestedAt)):actionAt;if(pendingSuggestionId){const pending=(route.autoSuggestions||[]).find(item=>String(item.id)===pendingSuggestionId&&item.status==='pending');if(pending){pending.status='superseded';pending.resolvedAt=actionAt;}pendingAutoSuggestion=null;renderAutoSuggestion();}const currentActive=activeMs(route,now),segmentMs=currentActive-(prev?.activeElapsed||0),position=freshRoutePosition(overridePos||route.lastPosition,now,overridePos?180000:60000,60),pos=position.point,awardHistory=basicStop?null:intelligenceHistory(),beforeAwardsRoute=route.driveExperience==='basic'?null:{...route,stops:route.stops.slice(),totes:(route.totes||[]).slice()},amazonStopNumber=route.amazon.nextStopNumber,phase=currentRoutePhase(route),milestonesBefore=(route.milestones||[]).slice(),preparedBefore=preparedStopMode()?{...preparedStopCounts()}:null;
     const clock=window.RouteHeatDrive1020,clockReading=source==='suggested'?clock?.acceptedEvidence(route,serviceTiming?.clockCandidate,now):clock?.evidence(route,source,pos,now,serviceTiming?.serviceStartedAt);
     const locations=Math.max(1,Math.min(20,Math.round(Number(locationCount)||1))),serviceStartedAt=Number(serviceTiming?.serviceStartedAt),motionServiceMs=basicStop?serviceTiming.stationaryThrough-serviceStartedAt:(source==='auto'||source==='suggested')&&Number.isFinite(serviceStartedAt)&&serviceStartedAt>=route.startedAt&&serviceStartedAt<now?now-serviceStartedAt:0,stop={id:eventId('stop'),number:route.stops.length+1,amazonStopNumber,phaseId:phase?.id||'phase-main',timestamp:now,segmentMs,activeElapsed:currentActive,source,delayReason:window.RouteHeatDelays?.take(route,{source,position:overridePos||pos,delayReason:serviceTiming?.delayReason},actionAt),suggestionId:serviceTiming?.suggestionId||null,locationSource:pos?'gps':'unavailable',locationReason:position.reason,gpsAgeMs:position.ageMs,locationCount:locations,trackIndex:Math.max(0,(route.track?.length||1)-1),lat:pos?.lat??null,lng:pos?.lng??null,accuracy:pos?.accuracy??null,serviceEstimateMs:motionServiceMs>=18000&&motionServiceMs<=1800000?Math.round(motionServiceMs):null,serviceEstimateSource:motionServiceMs>=18000&&motionServiceMs<=1800000?'motion':null,serviceEstimateConfidence:motionServiceMs>=18000&&motionServiceMs<=1800000?normalizeBoundedText(serviceTiming?.confidence,'medium',12):null};if(basicStop){stop.basicDwellMs=motionServiceMs;stop.serviceEstimateMs=motionServiceMs;stop.serviceEstimateSource='basic-stationary';stop.serviceEstimateConfidence='estimated';}if(clockReading)stop.deliveryClock=clockReading;if(!stop.delayReason)delete stop.delayReason;const deliveredCount=window.RouteHeatPackages?.count(packageCount);if(deliveredCount!=null)stop.packageCount=deliveredCount;route.stops.push(stop);if(phase?.type==='rescue'&&!phase.firstStopId)phase.firstStopId=stop.id;if(!basicStop&&!route.routeFamily&&route.stops.filter(validMapPoint).length>=3){assignRouteFamilies([...awardHistory,route]);delete route.familyHint;}if(!stop.serviceEstimateMs){const dwell=derivedGpsDwellEstimate(route,stop);if(dwell){stop.serviceEstimateMs=dwell.ms;stop.serviceEstimateSource=dwell.source;stop.serviceEstimateConfidence=dwell.confidence;}}route.amazon.nextStopNumber=amazonStopNumber+1;delete route.preparedStop;if(source==='suggested'&&route.delaySession&&!route.delaySession.consumed)route.delaySession.amazonStopNumber=route.amazon.nextStopNumber;if(!basicStop)maybeCaptureForecastSnapshot(route,now);touchRoute(route);
-    const completedRoute=route;if(route.driveExperience!=='basic')setTimeout(()=>{if(route!==completedRoute||routeFinishing||route.endedAt||!route.stops.some(item=>item.id===stop.id))return;try{const milestoneSignature=JSON.stringify(route.milestones||[]),liveAwards=newAwardsBetween(awardSnapshot([...awardHistory,beforeAwardsRoute]),awardSnapshot([...awardHistory,route]),true);if(Date.now()-actionAt>12000||document.hidden)liveAwards.length=0;if(liveAwards.length){const achieved=new Set(route.milestones||[]);liveAwards.forEach(badge=>achieved.add(`award-${badge.id}`));route.milestones=[...achieved];queueAchievements(liveAwards);}checkMilestones(liveAwards.length>0,awardHistory,actionAt);if(JSON.stringify(route.milestones||[])!==milestoneSignature){touchRoute(route);saveActiveRoute(true,true,'stop-achievements');}}catch(error){console.warn('Optional achievement refresh deferred',error);}},80);
+    const completedRoute=route;if(route.driveExperience!=='basic')setTimeout(()=>{if(route!==completedRoute||routeFinishing||route.endedAt||!route.stops.some(item=>item.id===stop.id))return;try{const milestoneSignature=JSON.stringify(route.milestones||[]),liveAwards=stopAwardChanges(awardHistory,beforeAwardsRoute,route);if(Date.now()-actionAt>12000||document.hidden)liveAwards.length=0;if(liveAwards.length){const achieved=new Set(route.milestones||[]);liveAwards.forEach(badge=>achieved.add(`award-${badge.id}`));route.milestones=[...achieved];queueAchievements(liveAwards);}checkMilestones(liveAwards.length>0,awardHistory,actionAt);if(JSON.stringify(route.milestones||[])!==milestoneSignature){touchRoute(route);saveActiveRoute(true,true,'stop-achievements');}}catch(error){console.warn('Optional achievement refresh deferred',error);}},80);
     const departureAnchor=normalizedMapPoint(stop)||normalizedMapPoint(detector.anchor)||normalizedMapPoint(route.lastPosition)||normalizedMapPoint(lastKnownPosition);if(autoEnabled&&source==='manual'&&departureAnchor)route.autoDepartureGuard={version:1,state:'awaiting-departure',stopId:stop.id,anchor:{lat:departureAnchor.lat,lng:departureAnchor.lng,accuracy:stop.accuracy??detector.anchor?.accuracy??route.lastPosition?.accuracy??lastKnownPosition?.accuracy??null,timestamp:stop.timestamp},completedAt:actionAt,updatedAt:actionAt,movingFixes:0,lastMovingAt:null};else if(source==='auto')delete route.autoDepartureGuard;
     if(source==='suggested'){if(route.autoServiceSession)route.autoServiceSession.amazonStopNumber=route.amazon.nextStopNumber;}else{delete route.autoServiceSession;delete route.autoDetectionSession;}
     beginFieldAction(describeFieldStop(stop),stop.id);setUniversalUndo({kind:'stop',eventId:stop.id,amazonNextBefore:amazonStopNumber,milestonesBefore,preparedBefore,summary:'Undo completed stop '+amazonStopNumber,suggestionId:stop.suggestionId});saveActiveRoute(true,true,'stop-completed');
@@ -2863,7 +2975,7 @@
     const bestHour=chronological.reduce((best,saved)=>{const current=fastestHour(saved.stops||[]);return current.count>best.count?{...current,route:saved}:best;},{count:0,start:null,route:null});
     const dayRoutes=new Map();chronological.forEach(saved=>{const date=new Date(saved.startedAt),day=Math.round(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000);if(!dayRoutes.has(day))dayRoutes.set(day,routeEnd(saved));});let streak=0,longestStreak=0,previousDay=null,threeDayAt=null,sevenDayAt=null;[...dayRoutes.entries()].sort((a,b)=>a[0]-b[0]).forEach(([day,timestamp])=>{streak=previousDay!==null&&day===previousDay+1?streak+1:1;previousDay=day;if(streak>longestStreak)longestStreak=streak;if(streak>=3&&!threeDayAt)threeDayAt=timestamp;if(streak>=7&&!sevenDayAt)sevenDayAt=timestamp;});
     const areaSet=new Set();let area25At=null;chronological.forEach(saved=>{(saved.stops||[]).filter(stop=>stop.lat!=null&&stop.lng!=null).forEach(stop=>areaSet.add(`${Math.round(stop.lat/.01)}:${Math.round(stop.lng/.01)}`));if(areaSet.size>=25&&!area25At)area25At=routeEnd(saved);});const coverageAreas=areaSet.size;
-    const clockDeadline=(saved,hour,minute=0)=>{const date=new Date(saved.startedAt);date.setHours(hour,minute,0,0);return date.getTime();},stopsByClock=(saved,hour,minute=0)=>(saved.stops||[]).filter(stop=>Number(stop.timestamp)<=clockDeadline(saved,hour,minute)).length,bestStopsBy3=Math.max(0,...chronological.map(saved=>stopsByClock(saved,15))),bestStopsByNoon=Math.max(0,...chronological.map(saved=>stopsByClock(saved,12))),halfBy4Routes=chronological.filter(saved=>Number(saved.plannedStops)>0&&stopsByClock(saved,16)>=Math.ceil(Number(saved.plannedStops)/2)),halfBy4Count=halfBy4Routes.length,goalPaceRoutes=chronological.filter(saved=>Number(saved.paceGoal)>0&&routePace(saved)>=Number(saved.paceGoal)),goalPaceCount=goalPaceRoutes.length,extraLocationsFor=saved=>Math.max(0,routeLocations(saved)-(saved.stops?.length||0)),maxExtraLocations=Math.max(0,...chronological.map(extraLocationsFor));
+    const clockDeadline=(saved,hour,minute=0)=>{const date=new Date(saved.startedAt);date.setHours(hour,minute,0,0);return date.getTime();},stopsByClock=(saved,hour,minute=0)=>{const end=clockDeadline(saved,hour,minute);return(saved.stops||[]).filter(stop=>Number(stop.timestamp)<=end).length},bestStopsBy3=Math.max(0,...chronological.map(saved=>stopsByClock(saved,15))),bestStopsByNoon=Math.max(0,...chronological.map(saved=>stopsByClock(saved,12))),halfBy4Routes=chronological.filter(saved=>Number(saved.plannedStops)>0&&stopsByClock(saved,16)>=Math.ceil(Number(saved.plannedStops)/2)),halfBy4Count=halfBy4Routes.length,goalPaceRoutes=chronological.filter(saved=>Number(saved.paceGoal)>0&&routePace(saved)>=Number(saved.paceGoal)),goalPaceCount=goalPaceRoutes.length,extraLocationsFor=saved=>Math.max(0,routeLocations(saved)-(saved.stops?.length||0)),maxExtraLocations=Math.max(0,...chronological.map(extraLocationsFor));
     const routeMultiCount=saved=>(saved.stops||[]).filter(stop=>stopLocations(stop)>1).length,routeTripleCount=saved=>(saved.stops||[]).filter(stop=>stopLocations(stop)>=3).length,longestMultiStreakFor=saved=>{let current=0,best=0;(saved.stops||[]).forEach(stop=>{current=stopLocations(stop)>1?current+1:0;best=Math.max(best,current);});return best;},bestMultiRoute=Math.max(0,...chronological.map(routeMultiCount)),bestTripleRoute=Math.max(0,...chronological.map(routeTripleCount)),bestMultiStreak=Math.max(0,...chronological.map(longestMultiStreakFor));
     const isFinishedRoute=awardIsFinishedRoute,finishedRoutes=chronological.filter(isFinishedRoute),confirmedPackagesFor=awardConfirmedPackageCount,totalConfirmedPackages=finishedRoutes.reduce((sum,saved)=>sum+confirmedPackagesFor(saved),0),totalExtraLocations=finishedRoutes.reduce((sum,saved)=>sum+extraLocationsFor(saved),0),routeDayKey=saved=>{const date=new Date(saved.startedAt);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;};
     const finishedExtraLocationsFor=saved=>isFinishedRoute(saved)?extraLocationsFor(saved):0,hasGenuineRescue=awardHasGenuineRescue,genuineRescueDays=[];{const seenDays=new Set();finishedRoutes.forEach(saved=>{const day=routeDayKey(saved);if(!seenDays.has(day)&&hasGenuineRescue(saved)){seenDays.add(day);genuineRescueDays.push(routeEnd(saved));}});}const genuineRescueDayCount=genuineRescueDays.length;
@@ -3638,7 +3750,7 @@
   function packageDeliveryInsight(saved,latest,state){
     if(!window.RouteHeatPackageInsights||Date.now()-Number(state.lastShownAt||0)<7*60000)return null;
     if(state.shownKeys.includes('packages:largest-stop')&&state.shownKeys.includes('packages:rolling-hour'))return null;
-    return window.RouteHeatPackageInsights.moment(saved,latest,routes(),state,{timeLabel});
+    return window.RouteHeatPackageInsights.moment(saved,latest,intelligenceHistory(),state,{timeLabel,stableArchive:true});
   }
   function packageMapColor(bin,model){return blendMapColor(mapPalette().tote,mapPalette().densityHot,Math.sqrt(Math.max(0,Math.min(1,bin.packages/Math.max(1,model.maxPackages)))));}
   function packageMapTooltip(bin,model){return `<b>${bin.packages.toLocaleString()} packages counted</b><br>${bin.countedStops} / ${bin.totalStops} mapped stops counted${bin.unknownStops?` · ${bin.unknownStops} uncounted`:''}<br>${bin.routeCount} route${bin.routeCount===1?'':'s'} · approximately ${Math.round(model.cellMeters).toLocaleString()} m map cell<br>Counts belong to completed stops; multi-location packages are counted once.`;}
@@ -4160,7 +4272,7 @@
 
   const historySortControl=$('#historySort');if(historySortControl)historySortControl.addEventListener('change',event=>{const value=event.target.value;if(!HISTORY_SORT_OPTIONS.has(value))return;historySortMode=value;localStorage.setItem(HISTORY_SORT_STORE,value);renderHistory();});
   $('#historyDeliveryAreaFilter')?.addEventListener('change',renderHistory);
-  ['paceGoalInput','plannedStopsInput','ghostEnabledInput','ghostDifficultyInput'].forEach(id=>{const control=$(`#${id}`);if(control)control.addEventListener(id==='paceGoalInput'||id==='plannedStopsInput'?'input':'change',renderRouteSetupIntelligence);});
+  ['paceGoalInput','plannedStopsInput','ghostEnabledInput','ghostDifficultyInput'].forEach(id=>{const control=$(`#${id}`);if(control)control.addEventListener(id==='paceGoalInput'||id==='plannedStopsInput'?'input':'change',onGoalPreviewChange);});
   $('#runReadinessCheck')?.addEventListener('click',runReadinessCheck);$('#routeContextTags')?.addEventListener('click',event=>{const button=event.target.closest('.route-context-tag[data-context-tag]');if(button)toggleRouteContextTag(button.dataset.contextTag);});
   $('#autoStopModeChoices')?.addEventListener('click',event=>{const button=event.target.closest('[data-auto-stop-mode]');if(button)setAutoStopMode(button.dataset.autoStopMode);});$('#resetAutoStopTraining')?.addEventListener('click',resetAutoTraining);$('#acceptAutoStopSuggestion')?.addEventListener('click',acceptAutoSuggestion);$('#dismissAutoStopSuggestion')?.addEventListener('click',dismissAutoSuggestion);
   $('#toteAssistantAction')?.addEventListener('click',openNewTote);$('#driveToteAssistantAction')?.addEventListener('click',openNewTote);$('#retryRouteSave')?.addEventListener('click',retryDurableSave);$('#undoLastAction')?.addEventListener('click',restoreUniversalUndo);$('#driveLastActionUndo')?.addEventListener('click',restoreUniversalUndo);$('#dismissUndo')?.addEventListener('click',clearUniversalUndo);
@@ -4172,7 +4284,7 @@
   $('#manageRouteFamilies')?.addEventListener('click',openFamilyManager);$('#closeFamilyModal')?.addEventListener('click',()=>closeFamilyManager());$('#doneFamilyNames')?.addEventListener('click',()=>closeFamilyManager());$('#familyList')?.addEventListener('click',event=>{const option=event.target.closest('.family-list-option');if(option)selectFamilyForEditing(option.dataset.familyId);});$('#saveFamilyName')?.addEventListener('click',saveFamilyName);$('#resetFamilyName')?.addEventListener('click',resetFamilyName);$('#familyNameInput')?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();saveFamilyName();}});$('#familyModal')?.addEventListener('click',event=>{if(event.target.id==='familyModal')closeFamilyManager();});
   document.addEventListener('click',event=>{const opener=event.target.closest('[data-open-delivery-areas]');if(opener){event.preventDefault();openDeliveryAreas(opener);}});$('#closeDeliveryAreas')?.addEventListener('click',()=>closeDeliveryAreas());$('#doneDeliveryAreas')?.addEventListener('click',()=>closeDeliveryAreas());$('#deliveryAreasModal')?.addEventListener('click',event=>{if(event.target.id==='deliveryAreasModal')closeDeliveryAreas();});$('#deliveryAreaList')?.addEventListener('click',event=>{const option=event.target.closest('.delivery-area-option[data-area-id]');if(option)selectDeliveryAreaForEditing(option.dataset.areaId);});$('#addDeliveryArea')?.addEventListener('click',()=>beginDeliveryAreaDraft());$('#deliveryAreaName')?.addEventListener('input',event=>{if(!deliveryAreaDraft)beginDeliveryAreaDraft();deliveryAreaDraft.name=normalizeBoundedText(event.target.value,'',40);refreshDeliveryAreaEditor();window.dispatchEvent(new CustomEvent('routeheat:delivery-area-editor-change',{detail:{draft:deliveryAreaEditorDraft(),field:'name'}}));});$('#deliveryAreaColorChoices')?.addEventListener('click',event=>{const button=event.target.closest('.delivery-area-color[data-area-color]');if(!button)return;if(!deliveryAreaDraft)beginDeliveryAreaDraft();const color=String(button.dataset.areaColor||'').toLowerCase();if(/^#[0-9a-f]{6}$/.test(color))deliveryAreaDraft.color=color;refreshDeliveryAreaEditor();window.dispatchEvent(new CustomEvent('routeheat:delivery-area-editor-change',{detail:{draft:deliveryAreaEditorDraft(),field:'color'}}));});$('#deliveryAreaPriorityUp')?.addEventListener('click',()=>{const id=selectedDeliveryAreaId;if(id&&moveDeliveryAreaPriority(id,'up'))selectDeliveryAreaForEditing(id);});$('#deliveryAreaPriorityDown')?.addEventListener('click',()=>{const id=selectedDeliveryAreaId;if(id&&moveDeliveryAreaPriority(id,'down'))selectDeliveryAreaForEditing(id);});$('#deleteDeliveryArea')?.addEventListener('click',armOrDeleteDeliveryArea);$('#cancelDeliveryAreaEdit')?.addEventListener('click',()=>selectedDeliveryAreaId?selectDeliveryAreaForEditing(selectedDeliveryAreaId):beginDeliveryAreaDraft());$('#deliveryAreaSuggestions')?.addEventListener('click',event=>{const button=event.target.closest('.review-delivery-area-suggestion[data-suggestion-id]');if(button)reviewDeliveryAreaSuggestion(button.dataset.suggestionId);});
   $('#saveDeliveryArea')?.addEventListener('click',saveDeliveryAreaDraft);$('#undoDeliveryAreaVertex')?.addEventListener('click',undoDeliveryAreaVertex);$('#clearDeliveryAreaPolygon')?.addEventListener('click',clearDeliveryAreaPolygon);$('#finishDeliveryAreaPolygon')?.addEventListener('click',finishDeliveryAreaPolygon);window.addEventListener('routeheat:delivery-area-selected',()=>renderDeliveryAreaDraftMap({fit:true}));window.addEventListener('routeheat:delivery-area-editor-change',()=>renderDeliveryAreaDraftMap());window.addEventListener('routeheat:delivery-areas-changed',()=>{heatDatasetCache=null;populateHistoryDeliveryAreaFilter();populateHeatDeliveryAreaFilter();redrawDeliveryAreaMapOverlays();renderLiveDeliveryArea();scheduleHeatMapRender();});
-  $('#routeToggle').addEventListener('click',()=>route?askFinish():openGoalSetup()); $('#pauseBtn').addEventListener('click',togglePause); $('#stopBtn').addEventListener('click',completeManualStop); $('#multiStopBtn').addEventListener('click',openMultiStop); $('#toteBtn').addEventListener('click',openNewTote); $('#locateBtn').addEventListener('click',()=>{followMap=true;getPosition(true);});
+  $('#routeToggle').addEventListener('click',event=>route?askFinish():openGoalSetup(event)); $('#pauseBtn').addEventListener('click',togglePause); $('#stopBtn').addEventListener('click',completeManualStop); $('#multiStopBtn').addEventListener('click',openMultiStop); $('#toteBtn').addEventListener('click',openNewTote); $('#locateBtn').addEventListener('click',()=>{followMap=true;getPosition(true);});
   $('#driveStartBtn').addEventListener('click',openGoalSetup);$('#driveStopBtn').addEventListener('click',completeManualStop);$('#driveMultiStopBtn').addEventListener('click',openMultiStop);$('#driveToteBtn').addEventListener('click',openNewTote);$('#drivePauseBtn').addEventListener('click',togglePause);$('#driveFinishBtn').addEventListener('click',askFinish);$('#autoMultiArm')?.addEventListener('click',event=>{const button=event.target.closest('[data-auto-locations]');if(button)armAutoMultiLocations(button.dataset.autoLocations);});
   $('#driveToolsBtn').addEventListener('click',openRouteTools);$('#closeRouteTools').addEventListener('click',closeRouteTools);$('#saveRouteSequence').addEventListener('click',saveRouteSequence);$('#addMissedStop').addEventListener('click',addMissedStop);$('#toolsStartRescue').addEventListener('click',()=>openRescueModal(null,$('#driveToolsBtn')));$('#routeToolsModal').addEventListener('click',event=>{if(event.target.id==='routeToolsModal')closeRouteTools();});
   $('#toolsLocationChoices')?.addEventListener('click',event=>{const button=event.target.closest('[data-correct-locations]');if(button)correctLastStopLocations(button.dataset.correctLocations);});
@@ -4184,7 +4296,23 @@
   $('#cancelRescue').addEventListener('click',closeRescueModal);$('#confirmRescue').addEventListener('click',()=>beginRescue(false));$('#rescueModal').addEventListener('click',event=>{if(event.target.id==='rescueModal')closeRescueModal();});
   $('#cancelMerge').addEventListener('click',closeMergeModal);$('#confirmMerge').addEventListener('click',mergeSavedRoutes);$('#mergeModal').addEventListener('click',event=>{if(event.target.id==='mergeModal')closeMergeModal();});
   $('#multiMinus').addEventListener('click',()=>{pendingMultiLocations--;updateMultiStopPicker();});$('#multiPlus').addEventListener('click',()=>{pendingMultiLocations++;updateMultiStopPicker();});$('#cancelMultiStop').addEventListener('click',()=>closeMultiStop());$('#confirmMultiStop').addEventListener('click',saveMultiStop);$('#multiStopModal').addEventListener('click',e=>{if(e.target.id==='multiStopModal')closeMultiStop();});
-  let navGeneration=0,navFrame=0,navBusyView=null,atlasReleaseTimer=0;
+  let navGeneration=0,navFrame=0,navBusyView=null,atlasReleaseTimer=0,mapTrimTimer=0;
+  function trimInactiveMaps(){
+    clearTimeout(mapTrimTimer);
+    // Screens are not unmounted on tab changes. Drop derived overlays after
+    // switching away, not the map position, filters, or recorded GPS points.
+    mapTrimTimer=setTimeout(()=>{
+      if(!$('#liveView').classList.contains('active')&&routeLayer){
+        liveTraceLine=null;liveMapDirty=true;
+        routeLayer.clearLayers();
+      }
+      if(!$('#heatView').classList.contains('active')&&!$('#heatMapCard').classList.contains('map-fullscreen')){
+        zoneMap?.closePopup?.();
+        zoneDataLayer?.clearLayers();
+        heatDatasetCache=null;heatIndexCache=null;
+      }
+    },6000);
+  }
   function releaseHiddenAtlasSurface(){
     clearTimeout(atlasReleaseTimer);
     if(!zoneDensityLayer)return;
@@ -4233,6 +4361,7 @@
       if(item===b)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
     });
     document.querySelector('.view.active')?.classList.remove('active');view.classList.add('active');
+    trimInactiveMaps();
     document.body.dataset.activeView=id;document.body.classList.toggle('drive-view-active',id==='driveView');
     navBusyView=view;view.setAttribute('aria-busy','true');view.classList.add('nav-entering');
     const handoff=$('#tabHandoff');handoff.textContent=b.textContent.trim();handoff.hidden=false;
@@ -4404,7 +4533,7 @@
     if($('#recentlyDeletedModal').classList.contains('open'))renderRecentlyDeleted();else updateRecentlyDeletedSummary();
   });
   const colorScheme=matchMedia('(prefers-color-scheme:light)');if(colorScheme.addEventListener)colorScheme.addEventListener('change',()=>{if(themePreference==='auto')applyTheme();});
-  durableStorageInit=initDurableStorage();window.RouteHeatStorageReady=durableStorageInit;window.RouteHeatHistory=Object.freeze({isMutating:()=>historyMutationInProgress,ready:()=>durableStorageInit,read:()=>cloneRouteData(routes()),replace:replaceCloudRouteHistory});
+  durableStorageInit=initDurableStorage();window.RouteHeatStorageReady=durableStorageInit;window.RouteHeatHistory=Object.freeze({isMutating:()=>historyMutationInProgress,ready:()=>durableStorageInit,read:()=>cloneRouteData(routes()),fingerprint:()=>JSON.stringify(routes()),replace:replaceCloudRouteHistory});
   const experienceBusy=()=>!!(route||routeFinishing||pendingRecoveryRoute||historyMutationInProgress||!durableStorageReady);
   function primeIdlePro(){if(!experienceBusy()&&window.RouteHeatBasicDrive?.effective(null)!=='basic'){getPosition(false);scheduleInitialLiveMap();}}
   window.RouteHeatBasicDrive?.init({busy:experienceBusy,paint:renderLive,closeSettings,start:startBasicRoute,pause:togglePause,finish:askFinish,primeIdlePro});

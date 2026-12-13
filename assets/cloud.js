@@ -19,6 +19,8 @@
   let session = null;
   let syncing = false;
   let syncRequested = false;
+  let passiveSyncTimer = 0;
+  let retryEditOnReconnect = false;
   let latestCompletedSyncAt = 0;
   let cloudModalReturnFocus = null;
   let applyingAreaCloudMerge = false;
@@ -442,12 +444,9 @@
     const after = JSON.stringify(sorted);
     const history = window.RouteHeatHistory;
     if (history?.replace) {
-      let current = [];
-      try {
-        const value = history.read?.();
-        if (Array.isArray(value)) current = value.slice().sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
-      } catch {}
-      const changed = JSON.stringify(current) !== after;
+      // The caller already checked this exact snapshot just before entering.
+      // replace() still rechecks freshness at commit, even for unchanged data.
+      const changed = expectedFingerprint !== after;
       try {
         // Even unchanged history needs a verified checkpoint: an earlier save
         // may still exist only in memory after the compact mirror filled up.
@@ -469,7 +468,10 @@
 
   const routeSnapshotFingerprint = items => JSON.stringify(Array.isArray(items) ? items : []);
   async function localRoutesChangedSince(fingerprint) {
-    return window.RouteHeatHistory?.isMutating?.() || routeSnapshotFingerprint(await fullLocalRoutes()) !== fingerprint;
+    const history=window.RouteHeatHistory;
+    if(history?.isMutating?.())return true;
+    if(history?.fingerprint)return history.fingerprint()!==fingerprint;
+    return routeSnapshotFingerprint(await fullLocalRoutes()) !== fingerprint;
   }
 
   function restartForNewerLocalRoute() {
@@ -513,7 +515,9 @@
     button?.classList.remove('synced', 'syncing', 'error', 'offline');
     dot?.classList.remove('live', 'warn');
     if (kind) button?.classList.add(kind);
-    if (kind === 'synced') {
+    if (kind === 'pending') {
+      if (text) text.textContent = 'Sync queued';
+    } else if (kind === 'synced') {
       dot?.classList.add('live');
       if (text) text.textContent = 'Synced';
     } else if (kind === 'syncing') {
@@ -968,7 +972,7 @@
     for (let offset = 0; offset <= maximum; offset += pageSize) {
       const {data, error} = await client
         .from(TABLE)
-        .select('route_id,route_data,started_at,updated_at,deleted_at')
+        .select('route_id,route_data,started_at,ended_at,stop_count,updated_at,deleted_at')
         .eq('user_id', userId)
         .order('started_at', {ascending: false})
         .order('route_id', {ascending: true})
@@ -982,18 +986,65 @@
     throw new Error('Cloud route history could not be read completely. Local routes were left unchanged.');
   }
 
-  async function syncNow(showComplete = false) {
+  // Compare actual JSON data, not just revision/time/stop count. Supabase's
+  // JSONB object key order can differ; array order and every scalar matter.
+  function sameJson(a,b,depth=0){
+    if(a===b)return true;
+    if(depth>64||!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+    if(Array.isArray(a)){
+      if(!Array.isArray(b)||a.length!==b.length)return false;
+      for(let i=0;i<a.length;i++)if(!sameJson(a[i],b[i],depth+1))return false;
+      return true;
+    }
+    if(Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    if(keys.length!==Object.keys(b).length)return false;
+    for(const key of keys)if(!Object.prototype.hasOwnProperty.call(b,key)||!sameJson(a[key],b[key],depth+1))return false;
+    return true;
+  }
+  function cloudCopyCurrent(row,preferred){
+    return !row.routeheatNeedsRichnessRepair&&String(row.route_id)===String(preferred.id)
+      &&timeKey(row.started_at)===timeKey(preferred.startedAt)&&timeKey(row.ended_at)===timeKey(preferred.endedAt)
+      &&row.stop_count===(Array.isArray(preferred.stops)?preferred.stops.length:0)
+      &&sameJson(preferred,row.route_data);
+  }
+  function cancelPassiveSync(){
+    clearTimeout(passiveSyncTimer);passiveSyncTimer=0;
+  }
+  function passiveBusy(){
+    return document.visibilityState==='hidden'||!!$('#goalModal.open,#recoveryModal.open,#writerConflictModal.open,#routeToggle.running,#experienceChoice[open],#launchScreen:not(.hide)');
+  }
+  // Session restoration, INITIAL_SESSION, repeated SIGNED_IN and visibility
+  // can arrive together. These are refresh hints, not independent edits.
+  // Explicit sync and save/delete/restore/area events still run immediately.
+  function schedulePassiveSync(delay=3500){
+    if(!session?.user||syncing||passiveSyncTimer)return;
+    if(!navigator.onLine){setStatus('offline','Offline. Local tracking remains available.');return;}
+    if(!latestCompletedSyncAt)setStatus('pending','Cloud refresh queued · runs between routes. Sync now is available while parked.');
+    const elapsed=Date.now()-latestCompletedSyncAt;
+    const wait=elapsed>=0&&elapsed<60000?Math.max(delay,60000-elapsed):delay;
+    passiveSyncTimer=setTimeout(()=>{
+      passiveSyncTimer=0;
+      if(!session?.user||!navigator.onLine||document.visibilityState==='hidden')return;
+      if(passiveBusy()){schedulePassiveSync(15000);return;}
+      void syncNow(false,true);
+    },wait);
+  }
+  async function syncNow(showComplete = false, passive = false) {
     if (!client || !session?.user) return;
+    cancelPassiveSync();
     if (window.RouteHeatHistory?.isMutating?.()) { syncRequested = true; return; }
     if (syncing) {
       syncRequested = true;
       return;
     }
     if (!navigator.onLine) {
+      if(!passive)retryEditOnReconnect=true;
       setStatus('offline', 'No connection · stops and GPS remain saved on this device and will sync later.');
       return;
     }
     syncing = true;
+    syncRequested = false;
     setStatus('syncing', 'Securely syncing route history...');
     try {
       const userId = session.user.id;
@@ -1005,6 +1056,13 @@
       await flushNeighborhoodSnapshotDeletions();
 
       const remoteRows = await fetchRemoteRouteRows(userId);
+      // A slow network response can arrive after the driver began typing or
+      // resumed the shift. Release the old snapshot, never commit it later.
+      if(session?.user?.id!==userId)return;
+      if(passive&&passiveBusy()){
+        setStatus('pending','Cloud refresh queued · runs between routes.');
+        return;
+      }
 
       const restoredWinners = winningRestoredRows(remoteRows || []);
       if (restoredWinners.length) {
@@ -1114,7 +1172,7 @@
         if (comparison >= 0) {
           const preferred = enrichPreferredRouteCopy(localRoute, remoteRow.route_data);
           merged.set(logicalId, preferred);
-          upload.push(preferred);
+          if(comparison>0||!cloudCopyCurrent(remoteRow,preferred))upload.push(preferred);
         } else {
           const preferred = enrichPreferredRouteCopy(remoteRow.route_data, localRoute);
           merged.set(logicalId, preferred);
@@ -1158,6 +1216,7 @@
       const areaResult = await syncDeliveryAreas(userId);
 
       const now = Date.now();
+      retryEditOnReconnect = false;
       rememberCompletedSync(now);
       renderAccount();
       setStatus(
@@ -1167,13 +1226,14 @@
           : `${merged.size} routes · ${areaResult.count} Areas protected in cloud`
       );
     } catch (error) {
+      if(!passive)retryEditOnReconnect=true;
       setStatus('error', friendlyError(error));
     } finally {
       syncing = false;
       if (syncRequested) {
         syncRequested = false;
         setTimeout(() => syncNow(showComplete), 0);
-      }
+      }else if(passive&&passiveBusy()&&document.visibilityState!=='hidden')schedulePassiveSync(15000);
     }
   }
 
@@ -1319,7 +1379,7 @@
     $('#cloudPassword').addEventListener('keydown', event => {
       if (event.key === 'Enter') signIn();
     });
-    window.addEventListener('online', () => { dispatchNeighborhoodState();syncNow(); });
+    window.addEventListener('online', () => { dispatchNeighborhoodState();if(retryEditOnReconnect)void syncNow();else schedulePassiveSync(); });
     window.addEventListener('offline', () => {
       if (session) setStatus('offline', 'Offline. Local tracking remains available.');
       dispatchNeighborhoodState('offline');
@@ -1341,7 +1401,7 @@
     window.addEventListener('routeheat:neighborhood-request', invokeNeighborhoodSnapshot);
     window.addEventListener('routeheat:neighborhood-delete', deleteNeighborhoodSnapshot);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') syncNow();
+      if (document.visibilityState === 'visible') schedulePassiveSync();
     });
     window.addEventListener('storage', event => {
       if (event.key !== DELIVERY_AREAS_KEY && event.key !== AREA_DELETIONS_KEY) return;
@@ -1370,13 +1430,16 @@
     }
     session = data.session;
     renderAccount();
-    if (session) syncNow();
+    if (session) schedulePassiveSync();
     else setStatus('', 'Sign in to protect your route history.');
-    client.auth.onAuthStateChange((_event, nextSession) => {
+    client.auth.onAuthStateChange((event, nextSession) => {
+      const sameUser=!!session?.user?.id&&session.user.id===nextSession?.user?.id;
+      if(!sameUser){cancelPassiveSync();latestCompletedSyncAt=0;retryEditOnReconnect=false;}
       session = nextSession;
+      if(sameUser&&(event==='INITIAL_SESSION'||event==='TOKEN_REFRESHED'||event==='SIGNED_IN'))return;
       renderAccount();
       setTimeout(() => {
-        if (session) syncNow();
+        if (session) schedulePassiveSync();
         else setStatus('', 'Sign in to protect your route history.');
       }, 0);
     });

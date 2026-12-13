@@ -23,15 +23,34 @@ const normalizedValues = values => Object.fromEntries(
   Object.keys(values || {}).sort().map(key => [key, values[key] == null ? null : String(values[key])])
 );
 
-const canonicalValues = values => JSON.stringify(normalizedValues(values));
+function extendHash(hash,text,from=0,end=text.length){
+  for(let i=from;i<end;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+  return hash;
+}
 
 export function routeHeatChecksum(values) {
-  const text = canonicalValues(values);
   let hash = 2166136261;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
+  const feed = (text, from=0, end=text.length) => { hash=extendHash(hash,text,from,end); };
+  // Same canonical JSON and FNV-1a as every prior release. Bound the temporary
+  // escaped strings instead of creating an additional whole archive per hash.
+  const ordered=normalizedValues(values),keys=Object.keys(ordered);
+  feed('{');
+  for(let i=0;i<keys.length;i++){
+    const key=keys[i],raw=ordered[key];
+    if(i)feed(',');
+    feed(JSON.stringify(key));feed(':');
+    if(raw==null||raw.length<=32768){feed(JSON.stringify(raw));continue;}
+    feed('"');
+    for(let from=0;from<raw.length;){
+      let end=Math.min(from+32768,raw.length);
+      const last=raw.charCodeAt(end-1);
+      if(end<raw.length&&last>=0xd800&&last<=0xdbff)end--;
+      const part=JSON.stringify(raw.slice(from,end));
+      feed(part,1,part.length-1);from=end;
+    }
+    feed('"');
   }
+  feed('}');
   return `fnv1a-${(hash >>> 0).toString(16).padStart(8, '0')}`;
 }
 
@@ -84,16 +103,22 @@ export function createRouteHeatStorage(options = {}) {
   let sequence = 0;
   let commitQueue = Promise.resolve();
   let initialRecoverySnapshots = [];
+  // Reuse verified arrays only during the synchronous reconciliation. Release
+  // them before committing or yielding. Never trust a short hash for equality.
+  let startupHistoryChecks=null;
+  const readHistory=raw=>startupHistoryChecks?.get(raw)??parsedJson(raw);
 
   const validateValues = values => {
     if (!values || typeof values !== 'object') return false;
     for (const key of keys) {
       const raw = values[key];
       if (raw == null || raw === '') continue;
+      if(key===historyKey&&startupHistoryChecks?.has(raw))continue;
       try {
         const parsed = JSON.parse(raw);
         if (arrayKeys.has(key) && !Array.isArray(parsed)) return false;
         if (objectKeys.has(key) && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))) return false;
+        if(key===historyKey&&typeof raw==='string')startupHistoryChecks?.set(raw,parsed);
       } catch {
         if (arrayKeys.has(key) || objectKeys.has(key)) return false;
       }
@@ -224,8 +249,8 @@ export function createRouteHeatStorage(options = {}) {
   };
 
   const mergedHistoryRaw = (preferredRaw, fallbackRaw) => {
-    const preferred = parsedJson(preferredRaw);
-    const fallback = parsedJson(fallbackRaw);
+    const preferred = readHistory(preferredRaw);
+    const fallback = preferredRaw===fallbackRaw?preferred:readHistory(fallbackRaw);
     if (!Array.isArray(preferred)) return Array.isArray(fallback) ? JSON.stringify(fallback) : preferredRaw;
     if (!Array.isArray(fallback) || !fallback.length) return preferredRaw;
     const fallbackById = new Map(fallback.map(saved => [routeIdentity(saved), saved]).filter(([id]) => id));
@@ -246,7 +271,10 @@ export function createRouteHeatStorage(options = {}) {
     merged.sort((first, second) => Number(second?.startedAt || 0) - Number(first?.startedAt || 0)
       || Number(second?.endedAt || 0) - Number(first?.endedAt || 0)
       || routeIdentity(first).localeCompare(routeIdentity(second)));
-    return JSON.stringify(merged);
+    const result=JSON.stringify(merged);
+    startupHistoryChecks?.clear();
+    startupHistoryChecks?.set(result,merged);
+    return result;
   };
 
   const newestActiveRaw = (...rawValues) => {
@@ -260,8 +288,9 @@ export function createRouteHeatStorage(options = {}) {
   };
 
   const activeCoveredByFinishedHistory = (activeRaw, historyRaw) => {
+    if (!activeRaw) return false;
     const active = parsedJson(activeRaw);
-    const history = parsedJson(historyRaw);
+    const history = readHistory(historyRaw);
     if (!active || !Array.isArray(history)) return false;
     const hasOpenRescue = active.reopenedForRescue === true
       || (Array.isArray(active.phases) && active.phases.some(phase => phase?.type === 'rescue' && !phase?.endedAt));
@@ -350,12 +379,12 @@ export function createRouteHeatStorage(options = {}) {
     }
   };
 
-  const bestValidSnapshot = records => {
+  const bestValidSnapshot = (records,valid=snapshot=>snapshotValid(snapshot,validateValues)) => {
     const candidates = [records.primary, records.previous]
-      .filter(snapshot => snapshotValid(snapshot, validateValues))
+      .filter(Boolean)
       .sort((first, second) => (Number(second.logicalClock) || 0) - (Number(first.logicalClock) || 0)
         || (Number(second.sequence) || 0) - (Number(first.sequence) || 0));
-    return candidates[0] || null;
+    return candidates.find(valid) || null;
   };
 
   const commitNow = async (values, meta = {}) => {
@@ -544,8 +573,9 @@ export function createRouteHeatStorage(options = {}) {
 
   const init = async () => {
     const localValues = capture();
-    const localValid = validateValues(localValues);
+    let localValid;
     if (!indexedDb) {
+      localValid=validateValues(localValues);
       emit({state: 'degraded', backend, message: 'Device backup unavailable · local save still active'});
       return {backend, source: 'localStorage', recovered: false, localValid};
     }
@@ -553,22 +583,35 @@ export function createRouteHeatStorage(options = {}) {
       database = await openDatabase(indexedDb);
       backend = 'indexedDB';
       const records = await stateRecords({includeJournal:false});
+      startupHistoryChecks=new Map();
+      localValid=validateValues(localValues);
+      const verified=new WeakSet();
+      const valid=snapshot=>{
+        if(verified.has(snapshot))return true;
+        if(!snapshotValid(snapshot,validateValues))return false;
+        verified.add(snapshot);
+        return true;
+      };
       // Recovery candidates need an actual draft. Do not repeatedly hash (or
       // retain) both complete history snapshots when neither contains one.
       const activeCurrent = activeCurrentSnapshot(records.activeCurrent);
       // Retain the verified draft, not two unrelated lifetime histories until
       // the tab closes. The complete source snapshots stay untouched in IDB.
-      initialRecoverySnapshots=[records.primary,records.previous,activeCurrent,...records.activeCheckpoints.map(checkpointSnapshot)]
-        .filter(snapshot=>snapshot?.values?.[activeKey]&&snapshotValid(snapshot,validateValues))
+      initialRecoverySnapshots=[records.primary,records.previous]
+        .filter(snapshot=>snapshot?.values?.[activeKey]&&valid(snapshot))
         .map(snapshot=>{
-          if(Object.keys(snapshot.values).length===1)return snapshot;
+          if(Object.keys(snapshot.values).length===1)return {...snapshot,values:{...snapshot.values}};
           const values={[activeKey]:snapshot.values[activeKey]};
           return {...snapshot,values,sourceChecksum:snapshot.checksum,checksum:routeHeatChecksum(values)};
         });
-      const primary = bestValidSnapshot(records);
+      // checkpointSnapshot already checked this exact payload's checksum.
+      for(const candidate of [activeCurrent,...records.activeCheckpoints.map(checkpointSnapshot)]){
+        if(candidate?.values?.[activeKey]&&validateValues(candidate.values))initialRecoverySnapshots.push(candidate);
+      }
+      const primary = bestValidSnapshot(records,valid);
       sequence = Math.max(0, Number(primary?.sequence) || 0, Number(records.activeCurrent?.sequence) || 0, ...(records.activeCheckpoints || []).map(item => Number(item?.sequence) || 0));
       const localChecksum = routeHeatChecksum(localValues);
-      const localClock = Math.max(0, Number(getLogicalClock(localValues)) || 0);
+      const localClock = Math.max(0, Number(getLogicalClock(localValues,startupHistoryChecks.get(localValues[historyKey]))) || 0);
       const marker = markerFromStorage(local);
       const activeCurrentRaw = activeCurrent?.activeCleared ? null : activeCurrent?.values?.[activeKey] ?? null;
       const clearedAt = activeCurrent?.activeCleared ? Math.max(Number(activeCurrent.committedAt) || 0, Number(activeCurrent.logicalClock) || 0) : 0;
@@ -581,6 +624,7 @@ export function createRouteHeatStorage(options = {}) {
         const migrationHistory = historyKey ? localValues[historyKey] : null;
         const migrationValues = normalizedValues({...localValues, ...(activeKey ? {[activeKey]: unsupersededActiveRaw(migrationHistory, activeCurrentRaw, eligibleAfterClear(localValues[activeKey]))} : {})});
         if (localValid && validateValues(migrationValues)) {
+          startupHistoryChecks=null;
           const {snapshot} = await commitNow(migrationValues, {reason: 'legacy-localStorage-migration', logicalClock: Math.max(localClock, activeRouteMeta(migrationValues[activeKey])?.updatedAt || 0)});
           const failures = apply(migrationValues);
           emit({state: 'saved', backend, sequence, message: 'Device protection ready'});
@@ -591,6 +635,7 @@ export function createRouteHeatStorage(options = {}) {
       }
       if (!localValid) {
         const recoveredValues = normalizedValues({...primary.values, ...(activeKey ? {[activeKey]: unsupersededActiveRaw(primary.values[historyKey], activeCurrentRaw, eligibleAfterClear(primary.values[activeKey]))} : {})});
+        startupHistoryChecks=null;
         let snapshot = primary;
         if (routeHeatChecksum(recoveredValues) !== primary.checksum) ({snapshot} = await commitNow(recoveredValues, {reason: 'invalid-local-active-merge', logicalClock: Math.max(Number(primary.logicalClock) || 0, activeRouteMeta(recoveredValues[activeKey])?.updatedAt || 0)}));
         const failures = apply(recoveredValues);
@@ -611,7 +656,10 @@ export function createRouteHeatStorage(options = {}) {
       if (activeKey) reconciledObject[activeKey] = unsupersededActiveRaw(reconciledObject[historyKey], activeCurrentRaw, eligibleAfterClear(localValues[activeKey]), eligibleAfterClear(primary.values[activeKey]));
       const reconciled = normalizedValues(reconciledObject);
       if (!validateValues(reconciled)) throw new Error('RouteHeat could not reconcile a valid device snapshot');
-      const reconciledChecksum = routeHeatChecksum(reconciled);
+      startupHistoryChecks=null;
+      const primaryKeys=Object.keys(primary.values);
+      const reconciledChecksum = primaryKeys.length===Object.keys(reconciled).length&&primaryKeys.every(key=>reconciled[key]===primary.values[key])
+        ? primary.checksum : routeHeatChecksum(reconciled);
       let snapshot = primary;
       if (reconciledChecksum !== primary.checksum) ({snapshot} = await commitNow(reconciled, {reason: preferPrimary ? 'durable-state-active-merge' : 'valid-newer-local-reconciliation', logicalClock: Math.max(primaryClock, localClock, activeRouteMeta(reconciled[activeKey])?.updatedAt || 0)}));
       const failures = apply(reconciled);
@@ -623,8 +671,8 @@ export function createRouteHeatStorage(options = {}) {
       database = null;
       backend = 'localStorage';
       emit({state: 'degraded', backend, error, message: 'Device backup unavailable · local save still active'});
-      return {backend, source: 'fallback', recovered: false, error, localValid};
-    }
+      return {backend, source: 'fallback', recovered: false, error, localValid:localValid??validateValues(localValues)};
+    } finally { startupHistoryChecks=null; }
   };
 
   const recoverLatest = async () => {
@@ -651,10 +699,22 @@ export function createRouteHeatStorage(options = {}) {
     const current=database?await stateRecords({includeJournal:false}):{primary:null,previous:null,activeCurrent:null,activeCheckpoints:[]};
     const activeSnapshots=(current.activeCheckpoints||[]).map(checkpointSnapshot);
     const activeCurrent=activeCurrentSnapshot(current.activeCurrent),clearedAt=activeCurrent?.activeCleared?Math.max(Number(activeCurrent.committedAt)||0,Number(activeCurrent.logicalClock)||0):0,clearedSequence=activeCurrent?.activeCleared?Number(activeCurrent.sequence)||0:0,clearedRouteId=activeCurrent?.activeCleared?String(activeCurrent.clearedRouteId||''):'';
-    const recoverable=snapshot=>{if(!snapshot?.values?.[activeKey]||!snapshotValid(snapshot,validateValues))return false;const meta=activeRouteMeta(snapshot.values[activeKey]);if(!meta)return false;if(!clearedAt)return true;const sameTarget=!clearedRouteId||meta.routeId===clearedRouteId;return !sameTarget||Number(snapshot.sequence)>clearedSequence&&meta.updatedAt>clearedAt;};
-    const snapshots=[...initialRecoverySnapshots,current.primary,current.previous,activeCurrent,...activeSnapshots].filter(recoverable);
+    // Newly read full snapshots still need validation. The ring and current
+    // record arrived through checksum-verifying readers. Compare exact drafts
+    // so the same GPS trail isn't parsed repeatedly for the clear-time check.
+    const full=[current.primary,current.previous].filter(s=>s?.values?.[activeKey]&&snapshotValid(s,validateValues));
+    const metaByDraft=new Map();
     const unique=new Map();
-    snapshots.forEach(snapshot=>unique.set(`${snapshot.sequence}:${snapshot.sourceChecksum||snapshot.checksum}`,snapshot));
+    for(const snapshot of [...initialRecoverySnapshots,...full,activeCurrent,...activeSnapshots]){
+      const raw=snapshot?.values?.[activeKey];
+      if(!raw)continue;
+      if(!metaByDraft.has(raw))metaByDraft.set(raw,activeRouteMeta(raw));
+      const meta=metaByDraft.get(raw);
+      if(!meta)continue;
+      const sameTarget=!clearedRouteId||meta.routeId===clearedRouteId;
+      if(clearedAt&&sameTarget&&!(Number(snapshot.sequence)>clearedSequence&&meta.updatedAt>clearedAt))continue;
+      unique.set(`${snapshot.sequence}:${snapshot.sourceChecksum||snapshot.checksum}`,{...snapshot,values:{...snapshot.values}});
+    }
     return [...unique.values()].sort((first,second)=>(Number(second.logicalClock)||0)-(Number(first.logicalClock)||0)||(Number(second.sequence)||0)-(Number(first.sequence)||0));
   };
 

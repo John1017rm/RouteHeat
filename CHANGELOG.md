@@ -1,5 +1,14 @@
 # RouteHeat changelog
 
+## 11.2.2 — Web performance and stability
+
+- Keep history matching, Ghost previews and forecast work off the numeric input path. Starting immediately uses the current targets. Closing the form cancels pending preview work.
+- Reuse exact, validated history values within startup reconciliation. Verify checksums in bounded chunks compatible with existing saves. Retain the active checkpoint ring, finished-route checks and writer protections.
+- Limit automatic cloud refresh and weather work while a route or setup is in progress. Compare saved content before uploading matching cloud copies; keep manual sync and explicit edits separate.
+- Reuse historical package records and award totals on routine stops. Release inactive map overlays and rebuild them on return without changing recorded positions.
+- Remove the empty full-width surface behind the collapsed Route control. Keep the chevron, expanded buttons, shared controls and existing dial layout.
+- Web only. No new account, permissions, database version, GPS policy, Android bundle or store change.
+
 ## 11.2.1 — Faster taps and safer route recovery
 
 - Bottom navigation gives an immediate destination cue while heavier history and atlas content prepares. Only build secondary History summaries when needed.
