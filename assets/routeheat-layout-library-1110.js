@@ -23,7 +23,7 @@
     })};
   }
   function read() {
-    const raw = localStorage.getItem(key);
+    const raw = (globalThis.RouteHeatPractice?.local??localStorage).getItem(key);
     if (raw == null) return blank();
     try { return cleanState(JSON.parse(raw)); }
     catch { throw new Error('Cannot read your saved layouts. No layouts were replaced.'); }
@@ -31,7 +31,7 @@
   // A broken optional preference must never prevent a route backup.
   function exportState() { try { return read(); } catch { return undefined; } }
   function planImport(input) {
-    const original = localStorage.getItem(key);
+    const original = (globalThis.RouteHeatPractice?.local??localStorage).getItem(key);
     if (input == null) return {raw:original, added:0, skipped:0}; // old backups have no library
     const imported = cleanState(input);
     if (!imported.entries.length) return {raw:original, added:0, skipped:0};
@@ -54,8 +54,8 @@
   function write(next) {
     const raw = JSON.stringify(cleanState(next));
     try {
-      localStorage.setItem(key,raw);
-      check(localStorage.getItem(key) === raw,'Write not confirmed.');
+      (globalThis.RouteHeatPractice?.local??localStorage).setItem(key,raw);
+      check((globalThis.RouteHeatPractice?.local??localStorage).getItem(key) === raw,'Write not confirmed.');
     } catch { throw new Error('Layout change was not saved. Check available device storage and try again.'); }
     // The confirmed small mirror is authoritative for this action. Journal is an additional copy.
     try { hooks?.checkpoint(raw); } catch {}

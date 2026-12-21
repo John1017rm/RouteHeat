@@ -226,3 +226,72 @@ html[data-theme] :is(.settings-section-title,.settings-toggle,.heat-view-deck,.r
   html[data-theme] :is(#driveView,#liveView) button[data-rh-press=down] { outline:3px solid Highlight; }
   #driveLastActionUndo { color:LinkText; }
 }
+/* Contact is separate from selection and commit. Keep each hit box steady. */
+html[data-theme] :is(#routeHeatNavigation .nav-item,#settingsBtn,#awardsPreview,#routeToggle,#resumeRecovery,#confirmGoal)[data-rh-press=down] {
+  outline: 2px solid var(--accent); outline-offset: -3px;
+  box-shadow: inset 0 3px 8px rgb(0 0 0 / .22), inset 0 0 0 100vmax color-mix(in srgb,var(--accent) 17%,transparent);
+  transition: none;
+}
+@media(prefers-reduced-motion:no-preference) {
+  #routeHeatNavigation .nav-item[data-rh-press=down] .rh-nav-glyph {translate:0 1px;scale:.93;}
+}
+
+/* RouteHeat 12 • Field instruments. Theme roles keep saved palettes independent of layout. */
+:root {
+ --rh-ink:var(--text);--rh-muted:var(--muted);--rh-light:var(--accent);--rh-face:var(--panel);
+ --rh-line:var(--line);--rh-gold:#ffbd69;--rh-depth:0 10px 30px #0003,inset 0 1px 0 #ffffff0c;
+ --rh-cut:20px;--rh-key:14px;--rh-unit:.75rem;--rh-press:110ms;--rh-ease:220ms cubic-bezier(.22,.8,.24,1);
+ --rh-wash:color-mix(in srgb,var(--accent) 10%,var(--panel));--rh-bright:color-mix(in srgb,var(--accent) 79%,white);
+}
+html[data-app-theme][data-theme=dark] {
+ --bg:#080f16;--panel:#131e28;--panel2:#1a2835;--text:#f4f9ff;--muted:#aec2d1;--line:#324452;
+ --rh9-chrome:#101923;--rh-surface-raised:var(--panel2);--rh-surface-soft:var(--panel);
+ --rh-surface-inset:#0d151d;--rh-border-soft:#253746;--rh-border-strong:#405463;
+}
+html[data-theme=dark][data-app-theme=default] {
+ --accent:#43f1d1;--accent-strong:#11bfa6;--accent-2:#64bfff;--accent-rgb:67,241,209;--on-accent:#05251f;
+}
+html[data-app-theme]:is([data-theme=sunlight],[data-theme=light]){
+ --bg:#edf2f5;--panel:#fff;--panel2:#f5f9fc;--text:#0b2233;--muted:#455e70;--line:#bccdd6;--rh9-chrome:#fbfdff;
+ --rh-surface-raised:#fff;--rh-surface-soft:#f1f7fa;--rh-surface-inset:#e8f0f5;--rh-border-soft:#d5e1e9;
+ --rh-border-strong:#a8bcc9;--rh-gold:#93500a;--rh-depth:0 4px 14px #132a4010,inset 0 1px 0 white;
+ --rh-bright:color-mix(in srgb,var(--accent) 90%,#0d2633);
+}
+html[data-app-theme=default]:is([data-theme=sunlight],[data-theme=light]){
+ --accent:#00665d;--accent-rgb:0,102,93;--accent-strong:#00524f;--accent-2:#175a85;--on-accent:#fff;
+}
+html[data-theme] body {background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+html[data-theme] :is(input,textarea,select){font-family:inherit;font-size:max(1rem,16px)}
+html[data-theme] :is(.eyebrow,.settings-section-title small,.status-chip,.nav-label){text-shadow:none;filter:none}
+html[data-theme] :is(button,summary,select){touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html[data-theme] button:disabled{cursor:not-allowed}
+html[data-theme] :is(button,input,summary,a,select):focus-visible{outline:3px solid var(--accent-2);outline-offset:2px}
+html[data-theme] :is(.modal,.view:not(#driveView),#experienceChoice,#basicRecap) :is(.primary-btn,.secondary-btn,.danger-btn,.small-btn,.route-toggle,.icon-btn,.close-btn,.ghost-btn,.modal-actions button,.settings-action,.bx-choice){
+ border-radius:var(--rh-key);font-size:.93rem;min-height:48px;font-weight:700;letter-spacing:-.012em;
+ box-shadow:0 3px 0 #05152621,inset 0 1px #ffffff25;transition:box-shadow var(--rh-press),background-color var(--rh-press)
+}
+html[data-theme] .modal :is(.icon-btn,.close-btn){min-width:48px;font-size:1.45rem;color:var(--text)}
+html[data-theme] :is(.modal,.view:not(#driveView),#experienceChoice) :is(.primary-btn,.secondary-btn,.small-btn,.route-toggle,.icon-btn,.close-btn,.modal-actions button,.settings-action,.bx-choice):active{transition:none;box-shadow:inset 0 4px 8px #0615184a,inset 0 0 0 1px #001c2022}
+html[data-theme] :is(#resumeRecovery,#confirmGoal,#confirmFinish,#doneReport,#experiencePro){background:linear-gradient(165deg,var(--rh-bright),var(--accent));border:1px solid var(--accent);color:var(--on-accent)}
+html[data-theme] #experiencePro :is(b,small){color:inherit}
+html[data-theme] :is(.modal-card,.settings-sheet,.recovery-card,.report-sheet,.story-modal-sheet,.awards-sheet,dialog.rh-experience-dialog){border:1px solid var(--rh-line);background:var(--panel);color:var(--text);border-radius:26px;box-shadow:var(--rh-depth)}
+html[data-theme] :is(.goal-modal-card,.recovery-card,#confirmModal .modal-card,#experienceChoice){
+ background:radial-gradient(85% 190px at 50% -60px,rgba(var(--accent-rgb),.14),transparent),var(--panel)}
+html[data-theme] .recovery-card :is(.recovery-pulse,.modal-icon){border-radius:20px;color:var(--rh-light);background:var(--rh-wash);animation:none}
+html[data-theme] #recoverySummary>div{border-radius:14px;background:var(--rh-surface-inset);border:0;min-width:0}
+html[data-theme] #recoverySummary b{font-size:1.18rem;font-variant-numeric:tabular-nums}
+html[data-theme] #recoverySummary span{font-size:.77rem;letter-spacing:.04em}
+html[data-theme] .goal-modal-card .form-label input {border-radius:14px;min-height:56px;font-size:1.35rem;font-weight:650;letter-spacing:-.02em;padding-inline:12px;background:var(--rh-surface-inset);color:var(--text);border:1px solid var(--rh-border-strong)}
+html[data-theme] .goal-modal-card .form-label input:focus{outline:2px solid var(--rh-light);outline-offset:1px}
+html[data-theme] :is(#settingsModal,.modal) .settings-head{background:var(--panel);border-color:var(--rh-line)}
+html[data-theme] #settingsModal .settings-sheet{background:var(--bg);scroll-padding-top:7rem}
+html[data-theme] #settingsModal .settings-section{background:var(--panel);margin:.65rem;border:1px solid var(--rh-border-soft);border-radius:var(--rh-cut);padding:1rem}
+html[data-theme] #settingsModal .settings-section-title b{font-size:1.05rem;letter-spacing:-.02em}
+html[data-theme] #settingsModal .settings-section small{font-size:.84rem;line-height:1.4}
+html[data-theme] #settingsModal .settings-section-icon{border-radius:14px;border:0;color:var(--rh-light);background:var(--rh-wash)}
+html[data-theme] #settingsModal .settings-choice button{min-height:48px;font-size:.9rem;border-radius:12px}
+html[data-theme] #settingsModal .settings-choice button.active {background:var(--accent);color:var(--on-accent);box-shadow:0 2px 0 #082e3f33,inset 0 1px 0 #fff3}
+html[data-theme] #settingsModal .settings-choice button.active :is(b,small){color:inherit}
+html[data-theme] #settingsModal :is(#appThemeChoices,#soundChoices){grid-template-columns:repeat(auto-fit,minmax(min(7.9rem,100%),1fr))}
+@media(max-width:370px){html[data-theme] #settingsModal .settings-section{padding:.82rem;margin:.4rem}html[data-theme] .modal :is(.settings-choice,.modal-actions){flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){:root{--rh-press:0s;--rh-ease:0s}}

@@ -1,8 +1,24 @@
 /* Same dial, two legible scales: a performance arc, or a numbered instrument.
    All marks are inside the decorative SVG, never on top of the touch surface. */
 #driveView .pace-goal-notch {
-  fill:var(--inst-ink,currentColor);stroke:var(--inst-base,var(--panel));
+  fill:var(--instrument-gold,currentColor);stroke:var(--inst-base,var(--panel));
   stroke-width:1.8;stroke-linejoin:round;pointer-events:none;
+}
+/* These two layers share the dash measurement and origin of the live arc.
+   The fill catches the tracer in 210 ms. Nothing loops or polls the route. */
+#driveView .dial-tracer {transform-origin:160px 160px;transform:rotate(var(--pace-progress,0deg));pointer-events:none}
+#driveView .dial-tracer circle:first-child {fill:var(--inst-status);stroke:var(--inst-base);stroke-width:1.5}
+#driveView .dial-tracer circle+circle {fill:var(--inst-base)}
+#driveView .drive-dial-tail {stroke:var(--inst-status);stroke-dasharray:var(--pace-arc,0 100);stroke-width:12;stroke-linecap:round;fill:none;opacity:.12}
+#driveView .dial-major {stroke:var(--inst-mark);stroke-width:8;stroke-dasharray:.22 6.03;opacity:.87;fill:none}
+#driveView #driveStopBtn[data-has-pace=false] :is(.dial-tracer,.drive-dial-tail){visibility:hidden}
+html[data-theme=dark] #driveView.drive-pro:is([data-drive-dial=arc],[data-drive-dial=orbit],[data-drive-dial=panel]) #drivePace {
+  color:#ecffff;text-shadow:0 0 12px color-mix(in srgb,var(--inst-status) 23%,transparent);
+}
+#driveView:not(.drive-pro) .drive-dial-tail{opacity:.05}
+@media (prefers-reduced-motion:no-preference) {
+  #driveView .dial-tracer{transition:transform .18s cubic-bezier(.18,.7,.25,1)}
+  #driveView .drive-dial-tail{transition:stroke-dasharray .26s ease,stroke .26s}
 }
 #driveView .pace-heritage-notch {
   fill:#fff6d3;stroke:#23302e;transform:rotate(var(--pace-goal-angle,-120deg));transform-origin:160px 160px;

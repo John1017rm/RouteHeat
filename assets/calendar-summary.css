@@ -45,3 +45,59 @@ html[data-theme="sunlight"] :is(.calendar-rescue-mark,.calendar-rescue-key){back
 @media(max-width:620px){.day-glance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.day-at-glance{padding:13px}.history-calendar-grid .calendar-rich-day{min-height:80px;padding:6px 1px 8px}.history-calendar-grid .calendar-rich-day>.calendar-day-top{gap:2px;font-size:11px}.calendar-rich-day .calendar-weather-icon{width:15px;font-size:13px}.history-calendar-grid .calendar-rich-day>.calendar-stop-count{font-size:14px;letter-spacing:-.4px}.history-calendar-grid .calendar-rich-day>.calendar-package-count{font-size:10px;gap:2px}.calendar-package-mark{font-size:9px}.day-at-glance>header h3{font-size:16px}.day-weather-heading{align-items:flex-start;flex-wrap:wrap}.calendar-summary-legend{font-size:10px;gap:4px 10px}}
 @media(max-width:360px){.history-calendar-grid .calendar-rich-day>.calendar-stop-count{font-size:13px}.history-calendar-grid .calendar-rich-day>.calendar-package-count{font-size:9px;letter-spacing:-.2px}.calendar-package-mark{font-size:8px}.day-glance-metrics b{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.history-calendar-grid .calendar-rich-day{transition:none}}
+
+/* Route ledger and pace trace • one plate instead of a stack of metric cards. */
+html[data-theme] #historyView{padding-top:1.1rem;max-width:1060px}
+#historyView .page-head{gap:.6rem;align-items:center;flex-wrap:wrap}
+#historyView .history-head-tools{display:flex;align-items:center;gap:7px}
+#historyView #jumpToArchive{width:48px;padding:0;display:grid;place-items:center}
+#historyView #exportAll{padding-inline:.72rem}
+#historyView .archive-balance{
+ border-radius:24px;overflow:hidden;border:1px solid var(--rh-line);margin:0 0 1rem;
+ box-shadow:var(--rh-depth);background:radial-gradient(ellipse 85% 80% at 10% 0,rgba(var(--accent-rgb),.14),transparent),var(--rh-face)
+}
+html[data-theme] #historyView #historySummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0;padding:1rem;background:transparent}
+html[data-theme] #historyView #historySummary .summary-tile{
+ background:transparent;box-shadow:none;border:0;border-radius:0;min-height:0;display:flex;align-items:start;flex-direction:column;gap:.3rem;justify-content:start;padding:.75rem 0;min-width:0
+}
+html[data-theme] #historyView #historySummary .summary-tile:nth-child(even){padding-left:1rem;border-left:1px solid var(--rh-line)}
+html[data-theme] #historyView #historySummary .summary-tile:nth-child(-n+2){border-bottom:1px solid var(--rh-line);padding-top:0}
+html[data-theme] #historyView #historySummary .summary-tile:nth-child(n+3){padding-bottom:0}
+#historyView #historySummary .summary-tile>span{color:var(--rh-muted);font-size:.78rem;letter-spacing:.06em;font-weight:700}
+#historyView #historySummary .summary-tile>small{font-size:.8rem;line-height:1.35;color:var(--rh-muted)}
+#historyView .archive-balance #historySummary strong{font-size:clamp(1.4rem,6.5vw,2.1rem);font-weight:700;color:var(--rh-ink);line-height:1.1;letter-spacing:-.05em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#historyView .archive-balance #historySummary .summary-tile:last-child strong{color:var(--rh-light)}
+#shiftTrend{background:linear-gradient(0deg,rgba(var(--accent-rgb),.07),transparent);border-top:1px solid var(--rh-line);padding:.7rem 1rem}
+#shiftTrend>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;color:var(--rh-ink);font-size:.95rem;font-weight:700}
+#shiftTrend small{font-weight:550;color:var(--rh-muted)}
+#shiftTrend svg{display:block;width:100%;height:70px;margin:.6rem 0 0;overflow:visible;color:var(--rh-light)}
+#shiftTrend :is(path,circle){fill:none;vector-effect:non-scaling-stroke;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+#shiftTrend circle{stroke-width:2;fill:var(--rh-face)}
+#shiftTrend circle:last-child{stroke:var(--rh-gold);fill:var(--rh-gold)}
+#shiftTrend .rh-guide{stroke:var(--rh-line);stroke-dasharray:2 5}
+#shiftTrend .rh-paceline{stroke-width:3}
+html[data-theme] #historyView :is(.history-delay-patterns,.history-recent-section,.history-calendar,.history-archive,.weekly-recap,.story-studio,.rescue-stats){
+ border-radius:var(--rh-cut);border:1px solid var(--rh-border-soft);background:var(--rh-face);box-shadow:none
+}
+#historyView .history-recent-section>.section-head{margin-bottom:.7rem}
+html[data-theme] #historyView .history-recent-card{border:0;background:transparent;padding:.65rem 0;box-shadow:none;border-radius:0;gap:.75rem}
+#historyView .history-recent-card+.history-recent-card{border-top:1px solid var(--rh-line)}
+html[data-theme] #historyView .history-recent-date{min-height:60px;border-radius:14px;border:1px solid var(--rh-line);background:var(--rh-wash);color:var(--rh-light)}
+#historyView .history-recent-card h3{font-size:1.01rem;letter-spacing:-.022em}
+#historyView .history-recent-card p{font-size:.89rem;line-height:1.4;font-weight:500}
+#historyView :is(.history-recent-card,.history-delay-patterns) small{font-size:.8rem;color:var(--rh-muted)}
+#historyView .history-recent-card .view-route{height:48px;width:48px;border:1px solid var(--rh-line);border-radius:17px;background:var(--rh-surface-inset);color:var(--rh-light)}
+#historyView .history-recent-card .view-route:is(:hover,:active){background:var(--accent);color:var(--on-accent)}
+#historyView #historyArchive{scroll-margin-top:86px}
+#historyView #archiveQuery{display:block;padding:.8rem;border-radius:14px;min-height:48px;min-width:0;width:100%;grid-column:1/-1;background:var(--rh-surface-inset);border:1px solid var(--rh-line);color:var(--rh-ink)}
+#historyView #archiveMore:not([hidden]){width:100%;margin:.75rem auto}
+@media(min-width:900px){
+ html[data-theme] #historyView.active:not(.nav-entering){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start}
+ #historyView>*{grid-column:1/-1;min-width:0}
+ #historyView .archive-balance{grid-area:2/1/3/2}
+ #historyView .history-recent-section{grid-area:2/2/4/3;margin:0}
+ #historyView .history-delay-patterns{grid-area:3/1/4/2;margin:0}
+ #historyView .story-studio{grid-column:1/-1}
+ #historyView #shiftTrend svg{height:100px}
+}
+@media(max-width:355px){#historyView #historySummary .summary-tile>span{font-size:.75rem;letter-spacing:0}}

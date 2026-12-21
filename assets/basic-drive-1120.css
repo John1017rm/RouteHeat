@@ -21,3 +21,13 @@ html:is([data-theme=light],[data-theme=sunlight]) :is(.bx-drive,.rh-experience-d
 @media (max-height:530px) and (orientation:landscape){.bx-instrument{width:12rem}}
 @media (max-height:710px) and (orientation:portrait){.bx-drive[data-state=ready] .bx-instrument{width:min(100%,22dvh,11rem);min-width:0}.bx-drive[data-state=ready] .bx-help{font-size:.9rem;margin:.4rem 0 .65rem}.bx-drive[data-state=ready] .bx-face strong{font-size:2.15rem}.bx-drive[data-state=ready] .bx-face small{margin-top:.25rem}.bx-drive[data-state=ready] .bx-state{margin:.45rem 0}.bx-drive[data-state=ready] .bx-footnote{font-size:.75rem}}
 @media (forced-colors:active){.bx-base,.bx-index{stroke:GrayText}.bx-arc{stroke:Highlight}}
+/* Basic uses the same machined graphite case but no manual controls. */
+#basicDriveView{background:var(--rh-face,var(--bx-bg));border-color:var(--rh-line,var(--bx-line))}
+#basicDriveView .bx-instrument{container-type:inline-size;background:radial-gradient(circle at 50% 32%,var(--inst-lit),var(--inst-base) 75%);border:1px solid var(--inst-rim);box-shadow:inset 0 0 0 4px var(--inst-base),inset 0 0 0 5px var(--inst-rim),0 8px 20px var(--inst-shadow);margin-block:.85rem 1rem}
+#basicDriveView .bx-face strong{font-size:min(22cqi,5.5rem);font-weight:770;color:var(--inst-ink)}
+html[data-theme=dark] #basicDriveView .bx-face strong{text-shadow:0 0 18px #65efd23a}
+#basicDriveView .bx-arc{stroke:var(--speed-light);stroke-width:5}
+#basicDriveView .bx-saved {width:100%;background:var(--bx-raised);color:var(--bx-ink);font-weight:700;min-height:48px;border:1px solid var(--bx-line);border-radius:14px}
+#basicDriveView .bx-state {color:var(--bx-ink);text-decoration:none}
+#basicDriveView .bx-metrics span{font-size:.95rem}
+@media(prefers-reduced-motion:no-preference){#basicDriveView .bx-arc{transition:stroke-dasharray .22s ease}}

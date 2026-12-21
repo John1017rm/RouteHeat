@@ -107,13 +107,18 @@ export function createRouteHeatStorage(options = {}) {
   // them before committing or yielding. Never trust a short hash for equality.
   let startupHistoryChecks=null;
   const readHistory=raw=>startupHistoryChecks?.get(raw)??parsedJson(raw);
+  // The initial recovery pass reads the journal again to catch a concurrent
+  // writer. Compare immutable text, never an ID, revision or short checksum,
+  // before reusing just the array-shape check. Still verify every checksum.
+  let launchArchive=null,launchExpiry=0;
+  const releaseLaunchArchive=()=>{launchArchive=null;clearTimeout(launchExpiry);launchExpiry=0;};
 
-  const validateValues = values => {
+  const validateWithArchive = (values,verifiedArchive=null) => {
     if (!values || typeof values !== 'object') return false;
     for (const key of keys) {
       const raw = values[key];
       if (raw == null || raw === '') continue;
-      if(key===historyKey&&startupHistoryChecks?.has(raw))continue;
+      if(key===historyKey&&(raw===verifiedArchive||startupHistoryChecks?.has(raw)))continue;
       try {
         const parsed = JSON.parse(raw);
         if (arrayKeys.has(key) && !Array.isArray(parsed)) return false;
@@ -125,6 +130,7 @@ export function createRouteHeatStorage(options = {}) {
     }
     return true;
   };
+  const validateValues=values=>validateWithArchive(values);
 
   const capture = overrides => Object.fromEntries(keys.map(key => {
     if (overrides && Object.prototype.hasOwnProperty.call(overrides, key)) return [key, overrides[key]];
@@ -387,11 +393,11 @@ export function createRouteHeatStorage(options = {}) {
     return candidates.find(valid) || null;
   };
 
-  const commitNow = async (values, meta = {}) => {
+  const commitNow = async (values, meta = {},verifiedArchive=null) => {
     if(meta.isCurrent&&!meta.isCurrent())return {backend,committed:false,reason:'writer-changed'};
     if (!database) return {backend, committed: false, reason: 'indexeddb-unavailable'};
     const normalized = normalizedValues(values);
-    if (!validateValues(normalized)) throw new Error('RouteHeat refused to journal an invalid storage snapshot');
+    if (!validateWithArchive(normalized,verifiedArchive)) throw new Error('RouteHeat refused to journal an invalid storage snapshot');
     const snapshot = await new Promise((resolve, reject) => {
       const transaction = database.transaction([STATE_STORE, JOURNAL_STORE, ACTIVE_CHECKPOINT_STORE], 'readwrite');
       const state = transaction.objectStore(STATE_STORE);
@@ -413,7 +419,7 @@ export function createRouteHeatStorage(options = {}) {
           values: normalized,
           checksum: routeHeatChecksum(normalized)
         };
-        const previousValid = snapshotValid(primary, validateValues);
+        const previousValid = snapshotValid(primary, current=>validateWithArchive(current,verifiedArchive));
         if (previousValid) state.put({...primary, key: PREVIOUS_KEY});
         state.put(nextSnapshot);
         const previousValues = previousValid ? primary.values : {};
@@ -656,12 +662,17 @@ export function createRouteHeatStorage(options = {}) {
       if (activeKey) reconciledObject[activeKey] = unsupersededActiveRaw(reconciledObject[historyKey], activeCurrentRaw, eligibleAfterClear(localValues[activeKey]), eligibleAfterClear(primary.values[activeKey]));
       const reconciled = normalizedValues(reconciledObject);
       if (!validateValues(reconciled)) throw new Error('RouteHeat could not reconcile a valid device snapshot');
+      const verifiedArchive=historyKey&&typeof reconciled[historyKey]==='string'?reconciled[historyKey]:null;
       startupHistoryChecks=null;
       const primaryKeys=Object.keys(primary.values);
       const reconciledChecksum = primaryKeys.length===Object.keys(reconciled).length&&primaryKeys.every(key=>reconciled[key]===primary.values[key])
         ? primary.checksum : routeHeatChecksum(reconciled);
       let snapshot = primary;
-      if (reconciledChecksum !== primary.checksum) ({snapshot} = await commitNow(reconciled, {reason: preferPrimary ? 'durable-state-active-merge' : 'valid-newer-local-reconciliation', logicalClock: Math.max(primaryClock, localClock, activeRouteMeta(reconciled[activeKey])?.updatedAt || 0)}));
+      if (reconciledChecksum !== primary.checksum) ({snapshot} = await commitNow(reconciled, {reason: preferPrimary ? 'durable-state-active-merge' : 'valid-newer-local-reconciliation', logicalClock: Math.max(primaryClock, localClock, activeRouteMeta(reconciled[activeKey])?.updatedAt || 0)},verifiedArchive));
+      if(verifiedArchive&&initialRecoverySnapshots.length){
+        releaseLaunchArchive();launchArchive=verifiedArchive;
+        launchExpiry=setTimeout(releaseLaunchArchive,15000);
+      }
       const failures = apply(reconciled);
       const changed = reconciledChecksum !== localChecksum;
       emit({state: failures.length ? 'degraded' : changed ? 'recovered' : 'saved', backend, sequence: snapshot.sequence, message: failures.length ? 'Full device copy is safe, but the compact browser mirror is full' : changed ? 'Reconciled the newest verified route data' : 'Device protection ready'});
@@ -702,7 +713,8 @@ export function createRouteHeatStorage(options = {}) {
     // Newly read full snapshots still need validation. The ring and current
     // record arrived through checksum-verifying readers. Compare exact drafts
     // so the same GPS trail isn't parsed repeatedly for the clear-time check.
-    const full=[current.primary,current.previous].filter(s=>s?.values?.[activeKey]&&snapshotValid(s,validateValues));
+    const full=[current.primary,current.previous].filter(s=>s?.values?.[activeKey]&&snapshotValid(s,values=>validateWithArchive(values,launchArchive)));
+    releaseLaunchArchive();
     const metaByDraft=new Map();
     const unique=new Map();
     for(const snapshot of [...initialRecoverySnapshots,...full,activeCurrent,...activeSnapshots]){
@@ -788,7 +800,8 @@ export function createRouteHeatStorage(options = {}) {
     const transaction = database.transaction(STATE_STORE,'readonly');
     const [record] = await Promise.all([requestResult(transaction.objectStore(STATE_STORE).get(ACTIVE_CURRENT_KEY)),transactionDone(transaction)]);
     const current = activeCurrentSnapshot(record);
-    return current?.activeCleared ? null : snapshotValid(current, validateValues) ? current : null;
+    // activeCurrentSnapshot has just verified the same payload and checksum.
+    return current&&!current.activeCleared&&validateValues(current.values)?current:null;
   };
 
   const utf8Bytes = value => {
@@ -837,7 +850,7 @@ export function createRouteHeatStorage(options = {}) {
     return {optimized: true, removedCheckpoints, removedJournal};
   };
 
-  const close = () => { database?.close(); database = null; };
+  const close = () => { releaseLaunchArchive(); database?.close(); database = null; };
 
   return {
     init,

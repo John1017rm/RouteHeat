@@ -50,12 +50,8 @@ html[data-theme="sunlight"] #driveView .drive-stat {box-shadow:0 3px 0 #142a3712
 #driveView[data-stop-entry-mode="prepare"] .package-composer-heading {margin:0;}
 @media (min-width:350px) and (min-height:700px) and (orientation:portrait) {
   #driveView.active[data-screen-mode="steady"][data-card-columns="three"] {gap:5px;padding:5px;}
-  #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-top {height:0;min-height:0;margin:0;position:relative;z-index:6;}
-  #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-top>div:first-child {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
-  #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-top-actions {position:absolute;right:0;top:0;gap:4px;}
-  #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-layout-btn {padding:6px 8px;font-size:11px;}
-  #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-progress {min-height:44px;padding:7px 121px 7px 10px;}
-  #driveView[data-screen-mode="steady"][data-card-columns="three"]:has(#driveProgress[hidden]) .drive-top {height:44px;min-height:44px;}
+  #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-top {min-height:48px;margin:0}
+  #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-progress {min-height:44px;padding:7px 10px}
   #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-instruments {gap:5px;overflow:auto;overflow-x:hidden;flex:1 1 auto;}
   #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-card-grid {flex:1 0 auto;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(54px,max-content);overflow:visible;gap:6px;padding:3px 2px 7px;}
   #driveView[data-screen-mode="steady"][data-card-columns="three"] .drive-stat {padding:6px;min-height:54px;border-radius:12px;}

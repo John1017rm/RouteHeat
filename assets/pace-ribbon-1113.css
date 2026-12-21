@@ -9,20 +9,20 @@
 #driveView[data-drive-progress="ribbon"] #driveProgress>:not(.rh-pace-ribbon),
 #driveView:not([data-drive-progress="ribbon"]) #driveProgress>.rh-pace-ribbon {display:none;}
 .rh-pace-ribbon{
-  --ribbon-a:#7a93a4;--ribbon-b:#bacad2;--ribbon-face:#152329;--ribbon-ink:#f0f6f5;--ribbon-muted:#c0d0d0;
-  --ribbon-track:#34464b;--tone-ink:#cfdbdf;--tone-bed:#26373e;
-  min-width:0;box-sizing:border-box;isolation:isolate;padding:.34rem .7rem .4rem;
-  color:var(--ribbon-ink);background:var(--ribbon-face);border-radius:10px;
+  --ribbon-a:#7a93a4;--ribbon-b:#bacad2;--ribbon-face:var(--rh-face,#152329);--ribbon-ink:var(--rh-ink,#f0f6f5);--ribbon-muted:var(--rh-muted,#c0d0d0);
+  --ribbon-track:#31414a;--tone-ink:#cfdbdf;--tone-bed:#26373e;
+  min-width:0;box-sizing:border-box;isolation:isolate;padding:.4rem .72rem .62rem;
+  color:var(--ribbon-ink);background:var(--ribbon-face);border:1px solid var(--rh-line,#34464a);border-radius:14px;
   font:600 .8125rem/1.2 system-ui,-apple-system,sans-serif;text-align:start;letter-spacing:normal;
   font-variant-numeric:tabular-nums;container-type:inline-size;
 }
 .rh-pace-ribbon[data-ribbon-tone="fast"]{--ribbon-a:#00bea6;--ribbon-b:#87f1a4;--tone-ink:#adf8c7;--tone-bed:#1c4238;}
-.rh-pace-ribbon[data-ribbon-tone="steady"]{--ribbon-a:#5087ff;--ribbon-b:#68d9e8;--tone-ink:#a7e7fa;--tone-bed:#233c48;}
+.rh-pace-ribbon[data-ribbon-tone="steady"]{--ribbon-a:#079eb8;--ribbon-b:var(--rh-light,#55ead3);--tone-ink:#74f5df;--tone-bed:#123938;}
 .rh-pace-ribbon[data-ribbon-tone="slow"]{--ribbon-a:#e78a44;--ribbon-b:#ffd48a;--tone-ink:#ffe0ac;--tone-bed:#493726;}
 .rh-pace-ribbon[data-ribbon-palette="aurora"]{--ribbon-a:#28d8bd;--ribbon-b:#bc90ff;}
 .rh-pace-ribbon[data-ribbon-palette="ember"]{--ribbon-a:#ffc665;--ribbon-b:#fa8196;}
 html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon {
-  --ribbon-face:#faf9f1;--ribbon-ink:#172f31;--ribbon-muted:#3e5656;--ribbon-track:#ced7d3;
+  --ribbon-face:var(--rh-face,#fff);--ribbon-ink:#102831;--ribbon-muted:#354e50;--ribbon-track:#ced9de;
   --ribbon-a:#647b83;--ribbon-b:#7599a8;--tone-ink:#3d535b;--tone-bed:#e2e8e5;
 }
 html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon[data-ribbon-tone="fast"]{--ribbon-a:#08786d;--ribbon-b:#2f914a;--tone-ink:#11523d;--tone-bed:#d9edde;}
@@ -45,18 +45,20 @@ html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon[data-ribbo
 .rh-pace-ribbon .ribbon-mark{font:700 .8125rem/1 system-ui,sans-serif;}
 .rh-pace-ribbon .ribbon-field[data-ribbon-field="percent"]{font-weight:760;color:var(--ribbon-ink);font-variant-numeric:tabular-nums;}
 #applySettingsUpdate[hidden]{display:none;}
-.rh-pace-ribbon .ribbon-track{height:.29rem;min-height:4px;position:relative;border-radius:1rem;margin-top:.34rem;background:var(--ribbon-track);}
-.rh-pace-ribbon .ribbon-fill{display:block;height:100%;max-width:100%;border-radius:inherit;background:linear-gradient(90deg,var(--ribbon-a),var(--ribbon-b));}
+.rh-pace-ribbon .ribbon-track{height:.33rem;min-height:5px;position:relative;border-radius:1rem;margin-top:.42rem;background:var(--ribbon-track);}
+.rh-pace-ribbon .ribbon-fill{display:block;position:relative;height:100%;max-width:100%;border-radius:inherit;background:linear-gradient(90deg,var(--ribbon-a),var(--ribbon-b));}
+.rh-pace-ribbon[data-ribbon-look="gradient"] .ribbon-fill:after{content:'';display:block;position:absolute;inset-block-start:50%;inset-inline-end:-4px;transform:translateY(-50%);width:10px;height:10px;box-sizing:border-box;border-radius:100%;border:3px solid var(--ribbon-b);background:var(--ribbon-face)}
+.rh-pace-ribbon[data-ribbon-glow="true"] .ribbon-fill:after{box-shadow:0 0 .55rem var(--ribbon-b)}
 .rh-pace-ribbon[data-ribbon-look="solid"] .ribbon-fill{background:var(--ribbon-b);}
 .rh-pace-ribbon[data-ribbon-glow="true"] .ribbon-fill {box-shadow:0 0 6px color-mix(in srgb,var(--ribbon-a) 48%,transparent),0 1px 4px color-mix(in srgb,var(--ribbon-b) 20%,transparent);}
 .rh-pace-ribbon .ribbon-splits{display:none;}
 .rh-pace-ribbon[data-ribbon-look="splits"] .ribbon-splits{display:block;position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to right,transparent calc(25% - 1px),var(--ribbon-face) 0 calc(25% + 1px),transparent 0 calc(50% - 1px),var(--ribbon-face) 0 calc(50% + 1px),transparent 0 calc(75% - 1px),var(--ribbon-face) 0 calc(75% + 1px),transparent 0);}
 .rh-pace-ribbon .ribbon-field[hidden],.rh-pace-ribbon .ribbon-fill[hidden]{display:none;}
-/* Three-column Steady floats Tools/Layout over this row. Keep their hit areas
-   clear, not just their labels. Allow wrapping instead of clipping large text. */
+/* Steady mode has a separate row of actions now. Keep the full width for
+   personal progress fields; don't reserve a blank column below the actions. */
 @media(min-width:350px) and (min-height:700px) and (orientation:portrait){
   #driveView[data-drive-progress="ribbon"][data-screen-mode="steady"][data-card-columns="three"] #driveProgress:not([hidden]){min-height:44px;margin:0;display:flex;align-items:center;}
-  #driveView[data-drive-progress="ribbon"][data-screen-mode="steady"][data-card-columns="three"] .rh-pace-ribbon{width:100%;padding-inline-end:calc(.55rem + var(--rh-ledger-clear,122px));}
+  #driveView[data-drive-progress="ribbon"][data-screen-mode="steady"][data-card-columns="three"] .rh-pace-ribbon{width:100%;padding-inline:.6rem;}
 }
 @media(forced-colors:active){
   .rh-pace-ribbon .ribbon-track{outline:1px solid CanvasText;}

@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('practice')==='1')return;
 
   const CONFIG = window.ROUTEHEAT_SUPABASE || {};
   const TABLE = CONFIG.table || 'routeheat_routes';
@@ -1445,5 +1446,13 @@
     });
   }
 
-  init().catch(error => setStatus('error', friendlyError(error)));
+  // Do not run the account SDK (including its storage probe) during practice.
+  const startCloud=()=>init().catch(error=>setStatus('error',friendlyError(error)));
+  if(window.supabase?.createClient)startCloud();
+  else{
+    const sdk=document.createElement('script');
+    sdk.src='assets/vendor/supabase-2.112.3/supabase.js';
+    sdk.onload=sdk.onerror=startCloud;
+    document.head.append(sdk);
+  }
 })();

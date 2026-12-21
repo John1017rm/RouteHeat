@@ -3,7 +3,7 @@
   'use strict';
   const key='routeheat.driveExperience.v1',id=s=>document.getElementById(s);
   let choice=null,mode='pro',api,booted=false,returnFocus=null,lastArc=null,basicActionRoute=null;
-  try{const s=localStorage.getItem(key);if(s==='basic'||s==='pro')choice=mode=s;}catch{}
+  try{const s=(globalThis.RouteHeatPractice?.local??localStorage).getItem(key);if(s==='basic'||s==='pro')choice=mode=s;}catch{}
   const effective=r=>r?(r.driveExperience==='basic'?'basic':'pro'):mode;
   const set=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value;};
   function basicActions(open,refocus=false){
@@ -43,7 +43,7 @@
     if(!api||api.busy())return;
     const remember=id('rememberExperience').checked;
     mode=next;choice=remember?next:null;
-    try{if(remember)localStorage.setItem(key,next);else localStorage.removeItem(key);}catch{}
+    try{if(remember)(globalThis.RouteHeatPractice?.local??localStorage).setItem(key,next);else (globalThis.RouteHeatPractice?.local??localStorage).removeItem(key);}catch{}
     id('experienceChoice').close();if(next==='basic')goDrive();else api.primeIdlePro();api.paint();
     requestAnimationFrame(()=>{const focus=()=>{const el=next==='basic'?id('startBasicRoute'):returnFocus?.isConnected&&returnFocus.getClientRects().length?returnFocus:document.querySelector('.nav-item.active');if(el?.getClientRects().length&&!document.querySelector('.modal.open,dialog[open]')&&(next!=='basic'||id('driveView').classList.contains('active')))el.focus({preventScroll:true});};if(next==='basic'&&id('driveView').classList.contains('nav-entering'))requestAnimationFrame(focus);else focus();});
   }

@@ -3,7 +3,7 @@
   'use strict';
   let initialized=false,lastStyle=null,expanded=false;
   const pref='routeheat.drive.routeActionsTucked.v1',by=id=>document.getElementById(id);
-  let tucked=false;try{tucked=localStorage.getItem(pref)==='true';}catch{}
+  let tucked=false;try{tucked=(globalThis.RouteHeatPractice?.local??localStorage).getItem(pref)==='true';}catch{}
   const state=(el,key,value)=>{if(el.dataset[key]!==value)el.dataset[key]=value;};
   function setExpanded(open,returnFocus=false){
     const group=by('driveRouteControls'),toggle=by('driveActionsToggle');if(!group||!toggle)return;
@@ -11,7 +11,7 @@
     if(toggle.getAttribute('aria-expanded')!==value)toggle.setAttribute('aria-expanded',value);
     if(returnFocus&&!group.hidden)toggle.focus({preventScroll:true});
   }
-  function remember(open){tucked=!open;try{localStorage.setItem(pref,String(tucked));}catch{}}
+  function remember(open){tucked=!open;try{(globalThis.RouteHeatPractice?.local??localStorage).setItem(pref,String(tucked));}catch{}}
   function init(){
     if(initialized||!document.addEventListener)return;
     initialized=true;

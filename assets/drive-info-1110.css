@@ -34,8 +34,7 @@
 #driveView #driveProgress .drive-steady-ledger small {color:var(--muted);font:600 .75rem/1.12 system-ui,sans-serif;overflow-wrap:anywhere;}
 #driveView #driveProgress .drive-steady-ledger>div+div {border-inline-start:1px solid var(--rh-border-soft,var(--line));padding-inline-start:.47rem;}
 @media (min-width:350px) and (min-height:700px) and (orientation:portrait) {
-  #driveView[data-screen-mode="steady"][data-card-columns="three"] #driveProgress {--rh-ledger-clear:max(120px,calc(76px + 2.5rem));padding-inline:10px;}
-  body.drive-bars-minimized #driveView[data-screen-mode="steady"][data-card-columns="three"] #driveProgress {--rh-ledger-clear:43px;}
+  #driveView[data-screen-mode="steady"][data-card-columns="three"] #driveProgress {padding-inline:10px;}
 }
 
 /* The driver deliberately touched New Tote. Change just the face of that button

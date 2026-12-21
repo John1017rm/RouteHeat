@@ -1,5 +1,14 @@
 # RouteHeat changelog
 
+## 12.0.0 — The driver’s instrument · web release candidate
+
+- Added a memory-only Practice route accessible in Settings, with familiar controls, a separate receipt, clear exit and no permanent delivery or cloud writes.
+- Reworked the dial, tactile stop/location/package controls, progress, safe interaction states, Live, bottom navigation, Settings, reports, History and Atlas styling. Added a break-time estimate, searchable archive and recent pace chart.
+- Added parked full-screen, timed and silent Route Moments, original audiovisual cues and artwork, independent category controls, custom thresholds, private indexed repeat visits and receipt highlights. Related events share a single presentation. Undo and adjusted rescue plans reconcile previous thresholds.
+- Prevented duplicate GPS watchers after a retry. Reduced repeated archive work at startup, layout reads, unnecessary badge calculations and late-shift journal work. Measured faster tab response but not a uniform speedup.
+- Updated launch and recovery presentation, version status and offline integrity verification. Added portable backup coverage for Moments and mute preferences. Existing storage scope, checksums and writer protections remain in place.
+- No Android, database, billing, telemetry or production changes. See RELEASE-CHECKS.md before use.
+
 ## 11.2.2 — Web performance and stability
 
 - Keep history matching, Ghost previews and forecast work off the numeric input path. Starting immediately uses the current targets. Closing the form cancels pending preview work.

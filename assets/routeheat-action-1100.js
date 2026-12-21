@@ -3,10 +3,13 @@
 (() => {
   'use strict';
   const selector = '#driveStopBtn,#stopBtn,#driveToteBtn,#toteBtn,#driveToteAssistantAction,#toteAssistantAction,#autoMultiArm button,#drivePackageComposer button,#confirmMultiStop,#savePackageCount,[data-picker-packages],#clearStopPackages,#driveLastActionUndo,#undoLastAction';
+  // Native :active can be delayed until the finger lifts on touch browsers.
+  // These controls get the contact treatment, not the delivery duplicate guard.
+  const navigation = '#routeHeatNavigation .nav-item,#settingsBtn,#awardsPreview,#routeToggle,#resumeRecovery,#confirmGoal';
   function bind(root) {
     if (!root?.addEventListener) return;
     let press = null, release = null, last = null;
-    const button = node => node?.closest?.(selector) || null;
+    const button = node => node?.closest?.(selector+','+navigation) || null;
     const clearPaint = p => { if (p?.el) delete p.el.dataset.rhPress; };
     const within = (node,x,y) => button(root.elementFromPoint(x,y)) === node;
     const reject = e => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -40,6 +43,7 @@
       if(!e.detail && !(typeof e.pointerId==='number' && e.pointerId>=0 && e.pointerType)){release=null;last=null;return;}
       const completed=release;release=null;
       if(el.disabled || completed && (completed.cancelled || completed.el!==el)){reject(e);return;}
+      if(el.matches(navigation)){last=null;return;}
       const now=e.timeStamp, x=e.clientX,y=e.clientY;
       // Touch browsers don't all increment click.detail. Match only the SAME
       // control and spatial gesture, not the whole route or other controls.

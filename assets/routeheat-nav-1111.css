@@ -19,3 +19,88 @@ main > .view.active.nav-entering {display:none!important;}
 @media (prefers-reduced-motion:reduce) {
   #routeHeatNavigation .nav-item:active .nav-icon {translate:none;scale:none;}
 }
+
+/* Instrument rail • neutral shell, solid illuminated selected key. */
+html[data-theme] #routeHeatNavigation {
+ --dock-shadow:0 -5px 24px #030c151c;
+ background:var(--rh9-chrome);border-top:1px solid var(--rh-line);
+ box-shadow:var(--dock-shadow);padding:5px max(8px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:4px;align-items:stretch;
+}
+html[data-theme] #routeHeatNavigation .nav-item{
+ display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+ min-width:0;min-height:56px;line-height:1.1;padding:5px 0;flex:1 1 0;max-width:158px;
+ color:var(--rh-muted);border-radius:16px;position:relative;box-shadow:none;
+ border:1px solid transparent;transition:color var(--rh-press),background-color var(--rh-press);
+}
+html[data-theme] #routeHeatNavigation .nav-item::before,
+html[data-theme] #routeHeatNavigation .nav-item::after{content:none}
+html[data-theme] #routeHeatNavigation .rh-nav-glyph{width:30px;height:24px;display:grid;place-items:center;transition:transform var(--rh-ease)}
+html[data-theme] #routeHeatNavigation .nav-label{font-weight:650;font-size:.82rem;white-space:normal;letter-spacing:-.01em;color:inherit}
+html[data-theme] #routeHeatNavigation .nav-item.active{
+ background:linear-gradient(155deg,var(--rh-bright),var(--rh-light) 74%);color:var(--on-accent);
+ box-shadow:0 2px 0 color-mix(in srgb,var(--accent) 45%,black),inset 0 1px 0 #ffffff42,0 1px 18px rgba(var(--accent-rgb),.18);
+}
+html[data-theme] #routeHeatNavigation .nav-item.active .nav-label{font-weight:800}
+html[data-theme] #routeHeatNavigation .nav-item.active .rh-line-icon{stroke-width:2.2}
+html[data-theme] #routeHeatNavigation .nav-item:is(:active,[data-rh-press=down]){
+ box-shadow:inset 0 4px 10px #00131f55,inset 0 0 0 2px var(--rh-light);
+ transition:none;outline:0
+}
+html[data-theme] #routeHeatNavigation .nav-item:not(.active):is(:active,[data-rh-press=down]){background:var(--rh-wash);color:var(--rh-light)}
+html[data-theme] #routeHeatNavigation .nav-item:is(:active,[data-rh-press=down]) .rh-nav-glyph{transform:scale(.92) translateY(1px)}
+html[data-theme] #routeHeatNavigation .nav-item:focus-visible{outline:3px solid var(--rh-gold);outline-offset:-3px}
+html[data-theme] #routeHeatHeader{box-shadow:none;gap:8px;border-color:var(--rh-border-soft);background:var(--rh9-chrome)}
+html[data-theme] #routeHeatHeader .brand{font-size:1.055rem;letter-spacing:-.04em;font-weight:800;gap:7px}
+html[data-theme] #routeHeatHeader .brand-mark{box-shadow:none!important;border-radius:9px}
+html[data-theme] #routeHeatHeader .top-actions{gap:6px}
+html[data-theme] #routeHeatHeader .status-chip{min-width:0;min-height:34px;border-radius:12px;background:var(--rh-surface-inset);border:1px solid var(--rh-border-soft);color:var(--rh-ink);font-size:.8rem;font-weight:600;padding-inline:9px}
+html[data-theme] #routeHeatHeader #cloudBtn{min-height:44px;background:transparent;border:0}
+html[data-theme] #routeHeatHeader #settingsBtn{display:grid;place-items:center;min-width:46px;height:46px;border-radius:15px;border:1px solid var(--rh-line);color:var(--rh-ink);background:var(--rh-face);box-shadow:inset 0 1px 0 #fff1,0 2px 0 #0817281a}
+html[data-theme] #routeHeatHeader #settingsBtn:is(:active,[data-rh-press=down]){background:var(--rh-wash);box-shadow:inset 0 3px 7px #06111b3d;outline:2px solid var(--rh-light)}
+@media (hover:hover){html[data-theme] #routeHeatNavigation .nav-item:not(.active):hover,html[data-theme] #routeHeatHeader #settingsBtn:hover{color:var(--rh-light);background-color:var(--rh-wash)}}
+@media(min-width:850px){
+ html[data-theme] #routeHeatNavigation{gap:10px;justify-content:center}
+ html[data-theme] #routeHeatNavigation .nav-item{flex-direction:row;gap:.7rem;min-height:52px}
+ html[data-theme] #routeHeatNavigation .nav-label{font-size:.95rem}
+}
+@media(max-width:400px){
+ html[data-theme] #routeHeatHeader .top-actions{gap:3px}
+ html[data-theme] #routeHeatHeader .status-chip{padding-inline:5px;font-size:.75rem}
+ html[data-theme] #routeHeatHeader .brand{font-size:.95rem}
+ html[data-theme] #routeHeatNavigation .nav-label{font-size:.77rem}
+}
+@media(max-width:345px){html[data-theme] #routeHeatHeader .brand span:last-child{display:none}}
+@media(max-height:510px) and (orientation:landscape){
+ html[data-theme] #routeHeatNavigation .nav-item{flex-direction:row;gap:.5rem;min-height:48px}
+}
+@media(prefers-reduced-motion:reduce){html[data-theme] #routeHeatNavigation .nav-item .rh-nav-glyph{transform:none!important;scale:1!important;translate:none!important}}
+
+/* Wrap a permission message rather than truncating its meaning. */
+html[data-theme] #routeHeatHeader .top-actions{min-width:0;flex:1;justify-content:flex-end}
+html[data-theme] #routeHeatHeader .status-chip{max-width:none!important;height:auto;line-height:1.15}
+html[data-theme] #routeHeatHeader :is(#cloudText,#gpsStatus){max-width:none!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.14;text-align:center;font-size:.77rem}
+html[data-theme] #routeHeatHeader .status-dot{flex:none}
+html[data-theme] #routeHeatHeader :is(#settingsBtn,#cloudBtn){min-height:48px;min-width:48px}
+@media(max-width:380px){html[data-theme] #routeHeatHeader .brand span:last-child{display:none}}
+@media(min-width:850px){#historyView #historyRecentList{grid-template-columns:minmax(0,1fr)}}
+
+html[data-theme] #practiceLaunch{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;min-height:60px;text-align:left;background:linear-gradient(105deg,var(--rh-wash),var(--rh-face));border:1px solid var(--rh-line);border-radius:18px;color:var(--rh-light);margin:10px 0;box-shadow:0 2px 0 #03172a14}
+#practiceLaunch span:first-of-type{flex:1;display:grid;gap:4px}
+#practiceLaunch b{font-size:1rem;color:var(--rh-ink)}
+#practiceLaunch small{font-size:.84rem;font-weight:500;color:var(--rh-muted)}
+#practiceLaunch span:last-child{font-size:1.5rem}
+html[data-theme] #practiceLaunch:active{background:var(--rh-wash);box-shadow:inset 0 3px 6px #09172c29}
+html[data-practice] :is(.settings-storage,#cloudDot,#reportRescue,#shareReport,#basicRecapHistory,#reportAtmosphere,#reportNeighborhoodSnapshot,#routeSaveStatus,#driveCompactStatus>*){display:none!important}
+html[data-practice] #routeHeatHeader #cloudBtn,html[data-practice] #driveCompactStatus,html[data-practice] #practiceLaunch{background:#ffcd78!important;border:1px solid #b3771c!important;color:#362100!important;font-weight:800!important}
+html[data-practice] #routeHeatHeader #cloudText{color:#362100!important}
+html[data-practice] #driveCompactStatus:before{content:'Exit practice';font-size:.84rem;line-height:1.1}
+#practiceExit{max-width:min(360px,90vw);box-sizing:border-box;margin:auto;background:var(--rh-face);color:var(--rh-ink);border:1px solid var(--rh-line);border-radius:24px;padding:22px;box-shadow:0 12px 56px #04101a55}
+#practiceExit::backdrop{background:#020910bb}
+#practiceExit h2{font-size:1.4rem;margin:0 0 8px}
+#practiceExit p{color:var(--rh-muted);line-height:1.45}
+#practiceExit div{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+#practiceExit button{flex:1;min-height:50px;font-weight:700;border-radius:14px;border:1px solid var(--rh-line);background:var(--rh-wash);color:var(--rh-ink)}
+#practiceExit #practiceLeave{background:#ffcd78;color:#362100}
+html[data-practice] :is(.goal-ghost-setup,#routeReadiness,#preRouteForecastCard,#connectionGuidanceBanner){display:none!important}
+html[data-theme] #settingsModal #practiceLaunch{margin-inline:10px;width:calc(100% - 20px)}
+html[data-theme] #goalModal #confirmGoal{justify-content:center;text-align:center}

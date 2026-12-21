@@ -1,4 +1,117 @@
-# RouteHeat 11.2.2 — Home Screen reliability review
+# RouteHeat 12.0.0 · web candidate verification
+
+**Decision: ready for parked evaluation; hold public rollout.** This is the existing /RouteHeat/ web app, built from John1017rm/RouteHeat main 30e718d4c4d1701981bec8c0859f3b0778ed6441 (11.2.2). Nothing was published. No Android, store, Supabase, billing or telemetry change. Synthetic profiles only. No evidence of lost confirmed work or duplicate delivery in the completed tests below. This is not a guarantee on physical phones.
+
+## What to try first
+
+Open Settings → Practice route while parked, between real shifts. An amber Exit practice button and the words Practice only distinguish it. Try an eight-stop plan, 3 locations and 4 packages, a tote, Undo, pause, resume and Finish. The receipt must say PRACTICE · NOT SAVED. Exit and verify the real History, layout and goals. This session uses real time and available GPS, not simulated travel. Closing or reloading resets it. For a no-location demo use Settings → Try a Moment. **Never use Practice for real work.**
+
+## Evidence and measurements
+
+Windows desktop Chrome 159, touch viewport 428 × 926, isolated profiles, 11.2.2 vs the in-progress 12 candidate. Same seeded workloads. See perf/RESULTS.md in the separate QA evidence for complete methodology, p50/p95 table, raw trace summaries and caveats. Timings precede final practice and packaging edits; not iOS, Android, physical display latency, or cloud speed. Contact = input to first renderer Paint; it can precede the new page's content. For N=3 or 12 nearest-rank p95 is the maximum observed.
+
+| Check | 11.2.2 | 12.0.0 | Scope |
+| --- | ---: | ---: | --- |
+| Bottom tabs, contact, p50 / p95 | 114.2 / 147.4 ms | 24.0 / 31.1 ms | 4× CPU, N=12 |
+| Settings contact | 111.7 / 121.4 ms | 25.0 / 30.5 ms | 4×, N=3 |
+| Location contact | 25.2 / 42.2 ms | 21.3 / 34.0 ms | 4×, N=12 |
+| Package/stop contact | 23.7 / 36.7 ms | 27.2 / 54.2 ms | 4×, N=12; slower |
+| Stop release to first Paint | 78.7 / 118.8 ms | 79.9 / 129.4 ms | 4×, N=12; still above target for result |
+| Stop release to local mirror readback | 25.7 / 49.6 ms | 23.4 / 60.3 ms | 4×, N=12; higher tail |
+| Stop release to device journal commit | 228.7 / 823.6 ms | 137.4 / 236.6 ms | 4×, N=12 |
+| Native stop contact p95, feedback enabled | 27.6 ms | 26.8 ms | Enabled, not forced open |
+| Stop-window tasks over 50 ms | 22 | 13 | 4×, worst 648 → 130 ms; native 6 → 1 |
+| Estimated missed frame intervals | 262 | 54 | 4×, native 35 → 1, rAF proxy only |
+| Heavy open / reload with draft | 730 / 504 ms | 655 / 501 ms | Native, one run each |
+| Heavy open / reload without draft | 645 / 376 ms | 573 / 375 ms | Native, one run each |
+
+Fixed a leaked GPS watch and stale callback reproduced on 11.2.2. Reduced repeated journal parsing, full-history badge evaluation, formatter churn, geometry reads on routine input and work in hidden views. Kept checksums, writer safeguards, immediate local verification and track sampling. Large archive: 46 prior routes / 92,000 fixes, draft 203 / 6,000, eight snapshots. Startup parses over 1 million characters fell 6 → 3; first Drive render after Resume regressed 42.5 → 77.9 ms in the single sample. The suite cannot isolate the cause of a particular iOS restart.
+
+## Feature verification matrix
+
+PASS means the listed check, not every possible setting combination. PARTIAL means important scope is missing or a target was missed. BLOCKED means no matching hardware, signed-in test environment or authorized service. See before/inventory.json and after/inventory.json for the screen-level controls captured at rest (434 / 486, including hidden controls). Those inventories do not prove every dynamic button was tapped.
+
+| Feature | Result | Evidence / scope |
+| --- | --- | --- |
+| New install, target and Ghost | PASS | New Basic/Pro choice. Rapid numeric edits then immediate Start retained 26.5/hr, 207 stops, 355 packages and Expert. Input handlers p95 0.4 ms on 4×; deferred preview still 74.2 ms. |
+| Practice isolation | PASS | Chromium (including offline), Firefox and WebKit; real archive seeded, physical storage writes, database access and save events instrumented. 3 locations, 4 packages, 1 tote; cancelled exit, reload, temporary receipt, exit. No permanent write, History entry or route-saved event; original ID and goals unchanged. |
+| Summary intake | PARTIAL | Parsed 180 stops / 322 packages; manual review changed to 324; Start persisted 180 / 324 and no deliveries. Real screenshot recognition and its external first-use dependencies unverified. |
+| Drive controls | PASS | Instant and Prepare, package and center separation, recent auto attachment, pre-armed multiple locations, departure after manual, rapid input, cancellation and Undo. 216 geometry cases, 48 in-dial and 168 below, 48 px minimum package target, 5.48 px minimum ring clearance. |
+| Basic, Suggest, GPS and permissions | PARTIAL | Basic layout, Pro automatic departure, unavailable GPS presentation, timeouts, rejected fixes, single watch and stale callbacks tested. Physical Basic/Suggest detection, permission changes and GPS background behavior remain field checks. |
+| Break estimate / pause | PASS | 15-minute what-if moved the forecast without writing the route. Pausing blocked stop input and preserved 60 seconds of simulated break. |
+| Real route simulation | PASS | 45/90/135/180 milestones. At 90: 110 locations, 298 → 302 packages, five totes, 90 fixes, hourly event. Renderer killed after verified save while offline. Recovered once; Undo to 89, re-entered, reconnected. Exactly one final receipt with 180 unique stops, 220 locations, 527 packages and nine totes. Offline reopen matched. |
+| Adjusted targets and corrections | PASS | 12 → 8 sweep → 12 rescue. Removed stale percentages, milestones at 6/9/12, bound first rescue stop. No invented percentages on unplanned route. One-stop plan grouped four crossings without finishing. |
+| Route Moments | PASS | 18 facts tests incl. same minute, adjacent minute, nearby areas, separate place IDs, repeated route visits, DST, weak GPS, corrections, custom counts and plan changes. Matched area is not an address. |
+| Parked interruptions | PASS | Halfway + package 300 stayed open for 121.6 real seconds, one celebration cue; animation settled, active time 03:00 → 03:02, track 90 → 94 fixes, counts unchanged. Movement marked unread. Today replay silent; Undo and storage-error priority passed. |
+| Art, audio and accessibility | PARTIAL | Recorded gallery from the app with synthetic sound. Touch, browser Back, Escape, reduced motion, names, layout, mixed sizes, day/night and keyboard checks. Not a full WCAG audit. Physical VoiceOver, native Back, silent switch, calls, notifications and haptics unverified. |
+| Ten-hour endurance | PASS | Accelerated Pro/Chromium; 200 unique IDs, 280 locations, 500 packages, 10 totes, 5,573 retained points, 16 GPS gaps, 52 weak fixes rejected. One active watch. 15 hidden intervals and 3 reloads, separate from the worker test. Not a real-time battery test. |
+| Recovery and save failures | PASS | Four quota/write scenarios, including a 204-stop/6,000-fix journal-only recovery. Before-commit crash kept four confirmed, no false success; retry logged exactly one. Conflicting windows and stale finish/recovery prompts tested, including legacy leases. |
+| History and stops | PASS | Search 14 stops → no match → clear. Calendar and all 12 sorts, receipt reopen, delay edit, manual map placement cancellation, saved replay 4×, timeline, delete/cancel/restore and combining. Combined 16 IDs, 960 fixes, saved gap boundaries, 2 totes. Final manual pin repositioning not field-tested. |
+| Live, Atlas and Areas | PARTIAL | Tested offline vectors, track/gap reconstruction, 11 modes, heat on/off, most delivered across distinct routes, fit, fullscreen, filters, year playback and touch polygon with vertex undo and reload. Not all numeric layers verified. External tiles blocked. |
+| Pit Stops, stories and awards | PASS | Placed, rated, favorited, searched and reloaded a saved place. Opened story, seasons, rivalry, tote details, 78 badges, filters, level 100 roadmap. 69 award parity cases. |
+| CSV, portable backup | PASS | One route 14 rows, all 35. Four routes, 1,920 GPS points, four gaps, totes, names/layouts, highlights and settings; preview/cancel, invalid checksum rejection and repeat import without duplicates. |
+| Mock cloud and privacy | PARTIAL | Local SDK doubles for sign-in events, sign-out, stale/edit guards, one delayed refresh, no upload of matching rows. Offline cache restricted to manifest entries. No live accounts, SMTP or production writes. Real account isolation, conflict timing, weather, neighborhood and device permissions need dedicated test accounts. |
+| Version and update | PASS | 17 checks including populated 11.2.2, draft, named layouts, delayed update, rescue, recovery, deletion and rollback. 84 offline shell files, 28 changed assets. Separate stale HTML, JS, CSS and manifest each rejected; complete retry installed and waited. |
+| Hardware, extreme text and endurance | BLOCKED | No physical iPhone Home Screen or Android run. Desktop engines and viewport emulation cannot verify mobile thermal pressure, native gestures, background eviction, speech output, every 200% zoom layout or a full real shift. |
+
+## Remaining risk and recommendation
+
+- **Block publication until phone sign-off.** No known unresolved data loss, double delivery or recovery failure in tested paths. If a count differs, a draft disappears, a saved state appears before verification or a real route appears in Practice, stop testing and protect the data. Never discard a draft or clear site data to fix an update.
+- **High: performance under load.** Feedback improved substantially for tabs, but full render and saving can still take longer; 60 fps and zero freezes are not established. Accelerated heap after collection grew 3.49 → 9.43 MB with data. Listener counts rose at reloads but remained stable within each recording stretch. Watch real long-shift memory.
+- **Medium: optional functions.** WebKit on this machine does not expose the oscillator measurement used in the other browsers. Calls, device silence, real OCR, map services and signed-in sync are not certified. Unknown locations, sparse comparisons and unavailable inputs intentionally limit predictions and alerts. Review every imported number. No test created a production user.
+
+## Repeatable checks
+
+Use disposable browser profiles and synthetic data. QA scripts and output are separate from the install. Run from the original workspace with Node, Playwright, Chrome and the paths in work/v11-browser-lib.mjs. Baseline is work/verified-1122-pages; source is work/routeheat-1200. These harnesses are environment-specific, not dependencies of the installed app.
+
+    node work/serve-qa.mjs work/routeheat-1200 8751
+    node work/serve-qa.mjs work/verified-1122-pages 8755
+
+In another terminal, with each server in its own session, use:
+
+    node work/v12inventory.mjs before
+    node work/v12inventory.mjs after
+    node work/v12practice.mjs chrome
+    node work/v12practice.mjs firefox
+    node work/v12practice.mjs webkit
+    node work/v12-gates.mjs v11-controls-qa
+    node work/v12-gates.mjs v11-accessibility-input
+    node work/v12-gates.mjs v11-fresh
+    node work/v12instrument-rim.mjs
+    node work/v12instrument.mjs studio chrome
+    node work/v12intake.mjs
+    node work/v12facts.mjs
+    node work/v12shift.mjs all
+    node work/v12hold.mjs
+    node work/v12alerts.mjs
+    node work/v12gallery.mjs chrome
+    node work/v12gallery.mjs firefox
+    node work/v12gallery.mjs webkit
+    node work/v12secondary.mjs all
+    node work/v12-cloud-model.mjs
+    node work/v12-writer-qa.mjs
+    node work/v12-writer-fallback.mjs
+    node work/v12-finish-legacy.mjs
+    node work/v12-upgrade.mjs
+    node work/v12-mixed-install.mjs
+    node work/v12integrity.mjs --check
+    node work/v12-pages.mjs work/verified-1200-pages
+
+For secondary checks, individual modes are archive, atlas, area, changes, backup, awards and pit. Performance commands are in perf/RESULTS.md. The gallery recording uses sample facts and isolated browser-generated audio, not a live customer route.
+
+## Phone sign-off and rollback
+
+1. Back up the real installation first as described in README. Do not deploy this candidate without explicit approval. For isolated checks use a disposable profile on an approved HTTPS test device. Do not import a real archive into a test account.
+2. On iPhone 13 Pro Max Home Screen and Android Chrome, check startup, taps immediately after launch, rotating, light/dark, large text at 200%, VoiceOver or TalkBack and reduced motion. Test Practice first. After Exit confirm the archive is unchanged.
+3. Use an isolated non-practice profile for durable checks. Test GPS denied, allow again, then weak fixes, suggestion, a stationary minute and departure. Interact only when safely parked. Compare a manual completion followed by departure against a single counted stop. Check calls, silent switch, another app and returning. There should be no backlog of missed chimes. Try a synthetic summary image and verify every field manually.
+4. After caching online, disconnect, reopen, resume, log, Undo, pause, add a rescue and finish. Reopen twice; reconcile stop IDs, package/location counts, tote numbers, gap boundaries and the receipt. Restore connectivity. With an authorized disposable account check second-device sync, concurrent edits, sign-out, a different account, reauthentication and deletion. No account should see another user's data. Never exhaust a real phone's storage on purpose.
+5. Only between routes, follow README for the same-site upload or revert. Revert the upload commit, not user data. Keep both backups and the 11.2.2 software. A working old installation needs no database rollback. For future builds change the service worker cache name and changed asset URLs together, regenerate RELEASE_DIGESTS using the QA integrity script and verify the archive. Do not edit deployed files individually after packaging.
+
+---
+
+## Older release evidence (not 12.0 results)
+
+### RouteHeat 11.2.2 — Home Screen reliability review
 
 Web build based on John1017rm/RouteHeat main `7de4fd8bf1c8ebc61d0fa7cc1fd153cfe782a2ac` and deployed 11.2.1. Synthetic data on loopback only. No publication, real cloud account, Android build or database migration. These are desktop browser runs, **not** physical iPhone or Android results.
 

@@ -39,3 +39,10 @@
 .shift-receipt .sr11-comparison{font-size:.9rem;line-height:1.5;padding:.65rem .75rem;background:var(--sr-wash);border-left:3px solid var(--sr-accent)}
 .sr11-comparison b{display:block}
 @media (forced-colors:active){.sr11-mark,.sr11-base{stroke:CanvasText}.sr11-legend i{color:CanvasText}}
+
+html[data-theme] :is(#reportModal,#routeModal) .shift-receipt{background:linear-gradient(160deg,rgba(var(--accent-rgb),.105),transparent 50%),var(--rh-face);border-radius:22px;border-color:var(--rh-line);box-shadow:var(--rh-depth)}
+html[data-theme] :is(.report-sheet,.detail-sheet,.story-modal-sheet,.awards-sheet) :is(.report-metric,.detail-metric,.report-highlight,.award-card,.award-summary-tile){border-radius:17px;background:var(--rh-surface-inset);border-color:var(--rh-border-soft);box-shadow:none}
+html[data-theme] :is(#reportModal,#routeModal,#awardsModal) :is(h2,h3){letter-spacing:-.03em;text-wrap:balance}
+html[data-theme] :is(#reportModal,#routeModal,#awardsModal) :is(.report-highlight,.report-metric,.detail-metric) span{font-size:.79rem}
+html[data-theme] :is(#awardsModal,#awardDetailModal) .award-card:not(.locked){background:linear-gradient(145deg,rgba(var(--accent-rgb),.09),transparent),var(--rh-face);border:1px solid var(--rh-line);border-radius:20px}
+html[data-theme] :is(#reportModal,#routeModal,#awardsModal) :is(.report-hero,.awards-hero,.rank-hero){border-radius:22px;background:radial-gradient(ellipse at 90% 10%,rgba(var(--accent-rgb),.16),transparent 80%),var(--rh-face);border:1px solid var(--rh-line)}

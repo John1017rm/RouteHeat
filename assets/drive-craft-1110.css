@@ -1,37 +1,38 @@
-/* RouteHeat 11.1 • Drive hardware
+/* RouteHeat 12 • Graphite / Daylight instrument
    Appearance only. The actual touch surfaces, event targets, placement
    preferences and accessible small-layout fallback remain owned by Studio. */
 .drive-type-probe {position:fixed;left:0;top:0;display:block;width:1rem;height:1px;visibility:hidden;overflow:hidden;pointer-events:none;contain:strict;}
 #driveView {
-  --inst-base:#10191c; --inst-lit:#283a3c; --inst-mid:#152426; --inst-rim:#57706f;
-  --inst-ink:#f2fff9; --inst-secondary:#bfdbd3; --inst-cap:#283d3e; --inst-cap-dark:#162829;
+  --inst-base:#071115; --inst-lit:#173039; --inst-mid:#0b1c25; --inst-rim:#445c6b;
+  --inst-ink:#edfffc; --inst-secondary:#bcdbdf; --inst-cap:#1d5355; --inst-cap-dark:#133a3c;
   --inst-key-ink:#effdf8; --inst-key-edge:#4d7771; --inst-key-shoe:#071311;
-  --loc-face:#283950; --loc-base:#172437; --loc-ink:#e3f4ff;
-  --loc-edge:#728ba7; --loc-shoe:#101c2c;
-  --inst-status:var(--drive-edge-color,var(--accent)); --inst-highlight:#ffffff35;
-  --inst-shadow:#0006; --inst-mark:#a0b5ad;
-  --location-lamp:#75b3ff30; --package-lamp:#62e2b52e;
+  --loc-face:#213548; --loc-base:#112235; --loc-ink:#d3eeff;
+  --loc-edge:#5384a2; --loc-shoe:#07111d;
+  --inst-status:var(--rh-light,#52ecd9); --inst-highlight:#ffffff30;
+  --inst-shadow:#0008; --inst-mark:#9cc6cc;
+  --location-lamp:#75b3ff18; --package-lamp:#62e2b51a;
+  --speed-light:var(--rh-light,#54f4da);--instrument-gold:var(--rh-gold,#ffc165);
 }
-html[data-theme=dark] #driveView {--inst-cap:color-mix(in srgb,var(--accent) 18%,#283b3c);--inst-cap-dark:#18312f;}
+html[data-theme=dark] #driveView {--inst-cap:color-mix(in srgb,var(--rh-light,#48e8ca) 23%,#12383e);--inst-cap-dark:#103738;}
 html[data-app-theme]:not([data-app-theme=default]) #driveView {--inst-key-edge:color-mix(in srgb,var(--accent) 36%,#45615c);}
 html:is([data-theme=sunlight],[data-theme=light]) #driveView {
-  --inst-base:#f6f4e9; --inst-lit:#fffef7; --inst-mid:#f3f1e4; --inst-rim:#82948d;
-  --inst-ink:#102e2b; --inst-secondary:#35594f; --inst-cap:#26645a; --inst-cap-dark:#154e46;
+  --inst-base:#dce7e6; --inst-lit:#fff; --inst-mid:#f5fafa; --inst-rim:#92aaae;
+  --inst-ink:#042834; --inst-secondary:#2b4850; --inst-cap:#07665d; --inst-cap-dark:#074540;
   --inst-key-ink:#fffdf3; --inst-key-edge:#37665c; --inst-key-shoe:#133e35;
-  --loc-face:#f4f9ff; --loc-base:#dbe8fa; --loc-ink:#1a375d;
+  --loc-face:#f9fcff; --loc-base:#d6e9fa; --loc-ink:#122f50;
   --loc-edge:#7487a3; --loc-shoe:#939fb7; --inst-highlight:#fffffff0;
   --inst-shadow:#183c342d; --inst-mark:#637c6f;
-  --location-lamp:#407dd32b; --package-lamp:#348e7526;
+  --speed-light:var(--rh-light,#006456);--instrument-gold:#995300;--inst-status:var(--speed-light);
+  --location-lamp:transparent; --package-lamp:transparent;
 }
+#driveView[data-pace-state=slow] {--inst-status:var(--instrument-gold);}
+#driveView[data-pace-state=fast] {--inst-status:var(--drive-edge-color,var(--speed-light));}
 /* Pace belongs on the instrument, never on a rectangular phone frame.
    This decorative element has no input semantics; focus rings are separate. */
 /* The readings below the instrument are counters, not a second bank of buttons:
    inset faces, a quieter border, and the same number alignment as the dial. */
 html[data-theme] #driveView .drive-stat[data-drive-card] {
-  background:linear-gradient(165deg,color-mix(in srgb,var(--inst-lit) 47%,var(--panel)),var(--panel) 74%);
-  border-color:color-mix(in srgb,var(--inst-rim) 45%,var(--panel));
-  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--inst-highlight) 51%,transparent),0 1px 2px var(--inst-shadow);
-  border-radius:11px;
+  background:var(--rh-face,var(--panel));border-color:var(--rh-line,var(--line));box-shadow:none;border-radius:13px;
 }
 html[data-theme] #driveView .drive-stat[data-drive-card]>b {
   font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.028em;
@@ -42,30 +43,29 @@ html[data-theme] #driveView.active.drive-pro {
   background:radial-gradient(ellipse 95% 390px at 50% 18%,color-mix(in srgb,var(--inst-status) 4%,transparent),transparent 80%),var(--bg);
 }
 html[data-theme] #driveView:is([data-drive-dial=arc],[data-drive-dial=orbit],[data-drive-dial=panel]) #driveStopBtn {
-  --drive-dial-track:color-mix(in srgb,var(--inst-rim) 60%,var(--inst-base));
+  --drive-dial-track:color-mix(in srgb,var(--inst-rim) 46%,var(--inst-base));
   border-color:var(--inst-rim);
-  background:radial-gradient(ellipse at 38% 14%,var(--inst-lit),var(--inst-mid) 54%,var(--inst-base) 84%)!important;
+  background:radial-gradient(circle at 50% 28%,var(--inst-lit),var(--inst-mid) 57%,var(--inst-base) 78%)!important;
   box-shadow:inset 0 1px 0 var(--inst-highlight),inset 0 0 0 3px var(--inst-rim),inset 0 0 0 5px var(--inst-base),
     0 3px 0 var(--inst-rim),0 8px 16px var(--inst-shadow),0 0 20px color-mix(in srgb,var(--inst-status) 12%,transparent);
   color:var(--inst-ink);
 }
 html[data-theme] #driveView.drive-pro:is([data-drive-dial=arc],[data-drive-dial=orbit],[data-drive-dial=panel]) #driveStopBtn {
-  box-shadow:inset 0 1px 0 var(--inst-highlight),inset 0 0 0 3px var(--inst-rim),inset 0 0 0 5px var(--inst-base),
-    0 3px 0 var(--inst-rim),0 8px 18px var(--inst-shadow),0 0 10px color-mix(in srgb,var(--inst-status) 36%,transparent),0 0 32px color-mix(in srgb,var(--inst-status) 25%,transparent);
+  box-shadow:inset 0 1px 0 var(--inst-highlight),inset 0 0 0 4px var(--inst-base),inset 0 0 0 5px var(--inst-rim),inset 0 7px 18px #0618254d,
+    0 2px 0 var(--inst-rim),0 8px 22px var(--inst-shadow),0 0 36px color-mix(in srgb,var(--inst-status) 15%,transparent);
 }
 html[data-theme] #driveView[data-drive-dial=orbit] #driveStopBtn {
   outline:1px solid var(--inst-rim); outline-offset:2px;
 }
 html[data-theme] #driveView #driveStopBtn:focus-visible { outline:3px solid var(--accent)!important;outline-offset:4px; }
-html[data-theme] #driveView .drive-dial-fill { stroke-width:7; filter:none; }
+html[data-theme] #driveView .drive-dial-fill { stroke-width:5; stroke:var(--inst-status);filter:none; }
 html[data-theme] #driveView[data-drive-dial=orbit] .drive-dial-fill { stroke-width:4; }
-html[data-theme] #driveView.drive-pro .drive-dial-fill {filter:drop-shadow(0 0 2px color-mix(in srgb,var(--inst-status) 52%,transparent));}
-html[data-theme] #driveView .drive-dial-track {stroke-width:7;}
-html[data-theme] #driveView .drive-dial-halo {stroke:var(--inst-rim);opacity:.9;}
-html[data-theme] #driveView .drive-dial-ticks {stroke:var(--inst-mark);opacity:.85;stroke-width:4.5;}
+html[data-theme] #driveView .drive-dial-track {stroke-width:5;}
+html[data-theme] #driveView .drive-dial-halo {stroke:var(--inst-rim);opacity:.8;}
+html[data-theme] #driveView .drive-dial-ticks {stroke:var(--inst-mark);opacity:.76;stroke-width:4;stroke-dasharray:.13 1.12;}
 html[data-theme] #driveView:is([data-drive-dial=arc],[data-drive-dial=orbit],[data-drive-dial=panel]) .drive-dial-readout .drive-speed-label {
   display:inline-flex;align-items:center;gap:.4em;line-height:1.16;
-  color:var(--inst-secondary);font-size:.625rem;font-weight:740;letter-spacing:.135em;
+  color:var(--inst-secondary);font-size:clamp(.625rem,3.56cqi,.78rem);font-weight:740;letter-spacing:.14em;
   text-indent:.135em;text-shadow:none;
 }
 html[data-theme] #driveView:is([data-drive-dial=arc],[data-drive-dial=orbit],[data-drive-dial=panel]) .drive-speed-label::before,
@@ -73,11 +73,11 @@ html[data-theme] #driveView:is([data-drive-dial=arc],[data-drive-dial=orbit],[da
   content:"";display:block;width:.6em;height:2px;background:var(--inst-mark);border-radius:2px;
 }
 html[data-theme] #driveView:is([data-drive-dial=arc],[data-drive-dial=orbit],[data-drive-dial=panel]) #drivePace {
-  font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.06em;
+  font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.05em;
   color:var(--inst-ink);text-shadow:0 1px 0 color-mix(in srgb,var(--inst-base) 85%,transparent);
 }
 html[data-theme] #driveView:is([data-drive-dial=arc],[data-drive-dial=orbit],[data-drive-dial=panel]) .drive-dial-readout .drive-speed-unit {
-  font-size:.625rem;line-height:1.14;letter-spacing:.11em;color:var(--inst-secondary);font-weight:750;
+  font-size:clamp(.625rem,3.56cqi,.78rem);line-height:1.14;letter-spacing:.11em;color:var(--inst-secondary);font-weight:750;
 }
 /* Top 10% intersected the engraved ticks, especially with the XL readout.
    In-dial keys keep their old fixed location. Reserve a separate text band. */
@@ -99,27 +99,44 @@ html[data-theme] #driveView[data-package-placement=dial] :is(.drive-dial-state,.
    near the equator; the lower pair nests into a shorter, centered chord.
    The corner location keys are deliberately outside this instrument face. */
 html[data-theme] #driveView#driveView[data-package-placement=dial] #drivePackageComposer {
-  width:clamp(188px,calc(var(--drive-dial-size) * .715),232px);max-width:100%;
+  width:clamp(204px,calc(var(--drive-dial-size) * .715),232px);max-width:100%;
   top:42.7%;left:50%;transform:translateX(-50%);display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(44px,.86fr) minmax(76px,1.44fr) minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr) minmax(48px,.86fr) minmax(76px,1.44fr) minmax(0,1fr);
   gap:2px 4px;justify-items:stretch;
 }
 html[data-theme] #driveView[data-package-placement=dial] #drivePackageComposer .package-composer-heading {
   display:flex;grid-column:1/-1;justify-content:center;text-align:center;margin:0;padding:0;font-size:.625rem;line-height:1.15;
 }
 html[data-theme] #driveView[data-package-placement=dial] #drivePackageComposer .package-quick {
-  display:grid;grid-column:1/-1;grid-template-columns:repeat(4,minmax(44px,1fr));gap:4px;
+  display:grid;grid-column:1/-1;grid-template-columns:repeat(4,minmax(48px,1fr));gap:4px;
 }
 html[data-theme] #driveView[data-package-placement=dial] #drivePackageComposer .package-quick button,
 html[data-theme] #driveView[data-package-placement=dial] #drivePackageComposer :is(#moreStopPackages,#preparedStopFinish) {
-  box-sizing:border-box;min-height:44px;margin:0;
+  box-sizing:border-box;min-height:48px;margin:0;
 }
 html[data-theme] #driveView[data-package-placement=dial] #moreStopPackages {grid-column:1/-1;width:max(94px,55%);justify-self:center;}
 html[data-theme] #driveView[data-package-placement=dial][data-stop-entry-mode=prepare] #moreStopPackages {grid-column:2;width:100%;}
 html[data-theme] #driveView[data-package-placement=dial] #preparedStopFinish {grid-column:3;width:100%;padding-inline:3px;}
 html[data-theme] #driveView[data-package-placement=dial] #preparedStopFinish small {white-space:normal;line-height:1.05;}
 html[data-theme] #driveView[data-package-placement=dial] .package-composer-footer {display:none;}
-html[data-theme] #driveView[data-package-placement=below] #drivePackageComposer :is(button,#moreStopPackages) {min-height:44px;min-width:44px;}
+html[data-theme] #driveView[data-package-placement=below] #drivePackageComposer :is(button,#moreStopPackages) {min-height:48px;min-width:48px;}
+html[data-theme] #driveView #autoMultiArm .auto-multi-count {min-height:48px;min-width:48px}
+html[data-theme] #driveView[data-drive-dial=arc] .drive-dial-gauge {opacity:1}
+html[data-theme] #driveView .drive-stat[data-drive-card]>span{font-size:.75rem;white-space:normal;overflow-wrap:anywhere}
+#driveView #driveToteBtn .rh-line-icon + b{min-width:0;overflow-wrap:anywhere}
+html[data-theme] #driveView .drive-top-actions {margin-inline-start:auto}
+html[data-theme] #driveView .drive-top {padding-inline:0}
+html[data-theme] #driveView #driveBrief {border-radius:12px}
+html[data-theme] #driveView #driveBrief .drive-brief-time{column-gap:.3rem}
+@media(max-width:390px){
+  html[data-theme] #driveView #driveBriefLabel:empty{display:none}
+  html[data-theme] #driveView #driveBriefEta {font-size:.855rem}
+}
+@media(min-width:60rem){
+  html[data-theme] #driveView .drive-stat[data-drive-card]>span{font-size:.8rem}
+  html[data-theme] #driveView .drive-stat[data-drive-card]>b {font-size:1.5rem}
+  html[data-theme] #driveView .drive-stat[data-drive-card=finish]>b{font-size:.93rem}
+}
 /* The vintage Panel keeps its squared bezel, not its old compressed/inset
    gauge: the interior scale needs the same footprint as the other dials. */
 html[data-theme] #driveView[data-package-placement=dial][data-drive-dial=panel] #driveStopBtn {aspect-ratio:1;}
@@ -232,6 +249,101 @@ html[data-theme] #driveView #driveStopBtn.stop-recorded:not([data-rh-press=down]
   html[data-theme] #driveView :is(#driveStopBtn,#autoMultiArm button,#drivePackageComposer button)[data-rh-press=down] {outline:3px solid Highlight;}
 }
 
+/* Overview controls keep the same height with a short ETA or a warning. */
+html[data-theme] #driveView .drive-top {
+  display:flex;align-items:center;justify-content:space-between;gap:.25rem;
+  margin-block:0 .5rem;flex-wrap:wrap;min-height:48px;height:auto;
+}
+html[data-theme] #driveView .drive-top .drive-brief-wrap {
+  position:relative;flex:1 1 8rem;width:auto;min-width:0;height:auto;clip-path:none;overflow:visible;
+}
+#driveView:not(.rh-basic) #driveState {
+  position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);margin:0;
+}
+html[data-theme] #driveView .drive-top .drive-top-actions {
+  position:static;display:flex;align-items:center;gap:.34rem;
+}
+#driveView .drive-top #driveBrief,.drive-top .drive-top-actions button{touch-action:manipulation}
+#driveView .drive-top #driveBrief{
+  min-height:48px;padding:2px 4px;display:grid;align-content:center;width:100%;
+  text-align:start;gap:.175rem;overflow-wrap:anywhere;line-height:1.2;
+  font:700 .875rem/1.2 system-ui;color:var(--rh-ink,var(--text));background:transparent;border:none;
+}
+#driveBrief .drive-brief-meta,#driveBrief .drive-brief-time{display:flex;align-items:center;flex-wrap:wrap;column-gap:.36rem}
+#driveBrief .drive-brief-meta{color:var(--rh-light,var(--inst-secondary));font-size:.757rem}
+#driveBrief[data-alert=true] .drive-brief-meta{color:var(--rh-gold,var(--instrument-gold))}
+#driveBrief .drive-brief-meta #driveProBadge:not([hidden]){display:inline-block;background:color-mix(in srgb,var(--speed-light) 10%,transparent);border-radius:.3rem;padding:.1rem .27rem;color:var(--rh-light,var(--inst-secondary));letter-spacing:.045em;font-weight:810;font-size:.68rem}
+#driveBrief #driveBriefLabel {color:var(--rh-muted,var(--muted));font-size:.78rem;font-weight:640}
+#driveBrief #driveBriefEta{font-size:clamp(.85rem,3.85vw,1.05rem);font-weight:760;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+html[data-theme] #driveView .drive-top-actions :is(#driveToolsBtn,#driveCustomizeBtn,#todayMoments){
+  display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;
+  margin:0;padding:.27rem;border:1px solid var(--rh-line,var(--line));border-radius:15px;
+  color:var(--rh-ink,var(--text));background:var(--rh-face,var(--panel));box-shadow:0 2px 0 var(--inst-shadow);
+}
+html[data-theme] #driveView .drive-top-actions #driveCustomizeBtn span{display:none}
+html[data-theme] #driveView .drive-top-actions #todayMoments{position:relative;color:var(--rh-gold,var(--instrument-gold))}
+#driveView #todayMoments[data-unread=true]::after{content:'';position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+html[data-theme] #driveView .drive-top-actions #driveToolsBtn:disabled {opacity:.57}
+html[data-theme] #driveView .drive-top-actions button:active:not(:disabled),
+html[data-theme] #driveView #driveBrief:active {background:color-mix(in srgb,var(--speed-light) 13%,var(--panel));box-shadow:inset 0 2px 5px #0014154d}
+#driveView #driveToteBtn .rh-line-icon{flex:none;width:22px;height:22px}
+html[data-theme] #driveView[data-tote-style="full"] #driveToteBtn,
+html[data-theme] #driveView #driveToteBtn:has(#driveToteHint:not([hidden])){flex-wrap:wrap;align-content:center;gap:4px 7px}
+html[data-theme] #driveView #driveToteHint{flex-basis:100%;max-width:100%;white-space:normal;overflow-wrap:normal}
+html[data-theme] #driveView #driveToteBtn:not(:disabled),
+html[data-theme] #driveView #driveBathroomBtn:not(:disabled){
+  color:var(--rh-ink,var(--text));background:var(--rh-face,var(--panel));border:1px solid var(--rh-line,var(--line));border-radius:14px;box-shadow:0 2px 0 var(--inst-shadow);
+}
+html[data-theme] #driveView #driveToteBtn:not(:disabled){color:var(--rh-light,var(--inst-secondary));background:color-mix(in srgb,var(--speed-light) 8%,var(--panel));border-color:color-mix(in srgb,var(--speed-light) 46%,var(--rh-line,var(--line)))}
+html[data-theme] #driveView #driveToteBtn #driveToteLabel{font-size:.82rem;letter-spacing:.01em}
+html[data-theme] #driveView #driveBathroomBtn:not(:disabled) b{font-size:.78rem}
+html[data-theme] #driveView #driveStopClock{
+  min-height:48px;max-width:100%;border:1px solid var(--rh-line,var(--inst-rim));border-radius:14px;
+  color:var(--rh-ink,var(--text));background:var(--rh-face,var(--panel));box-shadow:none;
+}
+html[data-theme] #driveView #driveStopClock :is(.stop-clock-orbit,strong){color:var(--rh-light,var(--inst-secondary))}
+html[data-theme] #driveView #driveStopClock .stop-clock-copy :is(small,b){color:var(--inst-secondary);font-size:.735rem}
+html[data-theme] #driveView #driveLastActionUndo {min-height:48px;min-width:48px}
+html[data-theme] #driveView #driveActionsToggle,html[data-theme] #driveView #basicActionsToggle {min-height:48px}
+html[data-theme] #driveView[data-screen-mode=steady] .drive-top{margin-bottom:0}
+@media (max-width:374px){
+  #driveBrief .drive-brief-meta #driveProBadge{display:none!important}
+}
+@media (min-width:56rem){
+  html[data-theme] #driveView .drive-top-actions #driveCustomizeBtn {gap:.4rem;padding-inline:.9rem}
+  html[data-theme] #driveView .drive-top-actions #driveCustomizeBtn span{display:inline}
+}
+/* Shift overview is a native blocking dialog. Inputs affect the preview only. */
+#shiftGlance {
+  background:var(--rh-face,var(--panel));color:var(--rh-ink,var(--text));border:1px solid var(--rh-line,var(--line));
+  width:min(30rem,calc(100vw - 1rem));max-width:none;max-height:calc(95dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border-radius:23px;padding:0 clamp(.8rem,4vw,1.25rem) 1.2rem;overflow:auto;overscroll-behavior:contain;
+  box-shadow:0 15px 60px #0006;box-sizing:border-box;margin:auto;overflow-wrap:anywhere;
+}
+#shiftGlance:not([open]),#shiftGlance [hidden]{display:none!important}
+#shiftGlance::backdrop{background:#030a10c9}
+#shiftGlance .shift-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;background:inherit;padding-block:.65rem;gap:.65rem}
+#shiftGlance h2{margin:0;font-size:1.5rem;letter-spacing:-.04em}
+#shiftGlance h3{margin:0;font-size:1rem;letter-spacing:-.015em}
+#shiftGlance button,#liveView #liveBrief{min-height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;color:var(--rh-ink,var(--text));background:var(--bg);font-size:.9rem;font-weight:700;border:1px solid var(--rh-line,var(--line));padding:.5rem;border-radius:14px}
+#shiftGlance .break-plan {background:color-mix(in srgb,var(--rh-light,var(--accent)) 7%,var(--bg));border:1px solid color-mix(in srgb,var(--rh-light,var(--accent)) 32%,var(--bg));padding:1rem;border-radius:17px}
+#shiftGlance output{display:block;font-weight:780;font-size:clamp(1.45rem,7vw,1.95rem);line-height:1.1;letter-spacing:-.04em;margin:.5rem 0;color:var(--rh-light,var(--text));font-variant-numeric:tabular-nums}
+#shiftGlance p,#shiftGlance small{display:block;color:var(--rh-muted,var(--muted));font-size:.9rem;line-height:1.46;margin:.55rem 0 0}
+#shiftGlance fieldset{margin:1rem 0 0;border:none;min-inline-size:0;padding:0}
+#shiftGlance legend{font-weight:700;margin-bottom:.6rem;padding:0}
+#shiftGlance fieldset>div{display:grid;gap:.4rem;grid-template-columns:repeat(auto-fit,minmax(min(4rem,100%),1fr))}
+#shiftGlance label{display:grid;place-items:center;position:relative;font-size:.87rem;line-height:1.25;text-align:center;font-weight:720;min-height:48px;background:var(--rh-face,var(--panel));color:var(--rh-ink,var(--text));border:1px solid var(--rh-line,var(--line));border-radius:12px}
+#shiftGlance input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+#shiftGlance label:has(:checked){border-color:currentColor;color:var(--rh-light,var(--text));text-decoration:underline;text-underline-offset:.25em}
+#shiftGlance label:focus-within{outline:3px solid var(--rh-light,var(--accent));outline-offset:2px}
+#shiftGlance :is(.shift-health,.shift-summary){margin-top:1.3rem}
+#shiftGlance dl{margin:.5rem 0}
+#shiftGlance dl>div{display:flex;flex-wrap:wrap;gap:.2rem 1rem;align-items:baseline;justify-content:space-between;padding:.55rem 0;border-bottom:1px solid var(--rh-line,var(--line))}
+#shiftGlance dt{color:var(--rh-muted,var(--muted));font-size:.9rem}
+#shiftGlance dd{font-weight:720;margin:0;font-variant-numeric:tabular-nums}
+#shiftGlance #shiftAlerts{color:var(--rh-gold,var(--text))}
+#liveView #liveBrief {grid-column:1/-1;width:100%;font-size:.9rem;color:var(--rh-light,var(--text));background:transparent;border:0;border-top:1px solid var(--rh-line,var(--line));border-radius:0;padding:.6rem 0 0}
+
 /* Route drawer: a small visible handle inside a full-sized native target.
    Open rows participate in layout; they never float over the delivery dial. */
 #driveView #driveRouteControls[hidden],#driveView #basicActions[hidden] {display:none!important;}
@@ -289,3 +401,76 @@ html[data-theme] #driveView #driveStopBtn.stop-recorded:not([data-rh-press=down]
 #driveView[data-route-controls-style=stacked] #driveRouteControls[data-expanded=true] #driveFinishBtn {grid-column:1;grid-row:2;}
 #driveView[data-route-controls-style=stacked] #driveRouteControls[data-expanded=true] #driveActionsToggle {grid-column:2;grid-row:1/span 2;}
 @media(forced-colors:active){#driveView .route-fold-face{border-color:ButtonText;}}
+
+/* Live uses the same materials as Drive. Keep the title and action strip
+   outside of map coordinates: no shaded label covering a road or tile credit. */
+html[data-theme] #liveView .map-wrap {
+  display:grid;grid-template-columns:minmax(0,1fr);height:auto;max-height:none;min-height:0;
+  color:var(--text);background:var(--panel);border-bottom:1px solid var(--line);isolation:isolate;
+}
+#liveView #map {
+  position:relative;inset:auto;height:clamp(218px,33dvh,390px);
+  background-color:var(--panel2);background-image:linear-gradient(90deg,var(--rh-border-soft,var(--line)) 1px,transparent 1px),linear-gradient(var(--rh-border-soft,var(--line)) 1px,transparent 1px);background-size:30px 30px;
+}
+#liveView .map-shade{display:none}
+#liveView .map-controls {display:flex;align-items:center;gap:7px;right:12px;top:12px}
+html[data-theme] #liveView .map-controls button,
+#liveView #liveTileRetry{
+  border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 2px 6px #0210171f;
+  display:inline-grid;place-items:center;min-width:48px;min-height:48px;font-size:.875rem;font-weight:770;
+}
+#liveView #liveTileRetry{position:absolute;z-index:3;top:12px;left:12px;padding:.4rem .85rem;max-width:calc(100% - 145px);text-align:left}
+#liveView #liveTileRetry[hidden]{display:none}
+html[data-theme] #liveView .route-overlay {
+  position:static;align-items:center;flex-wrap:wrap;gap:.55rem;padding:.8rem 1rem;order:2;background:var(--panel);text-shadow:none;
+}
+#liveView .route-overlay>div:first-child {flex:1 1 11rem;min-width:0;max-width:100%}
+html[data-theme] #liveView .route-overlay .eyebrow {font-size:.72rem;letter-spacing:.13em;color:var(--accent);background:none;padding:0;margin:0 0 .15rem;text-shadow:none}
+html[data-theme] #liveView #routeSaveStatus:before{display:none}
+html[data-theme] #liveView .route-overlay h1 {padding:0;border:0;margin:0;box-shadow:none;color:var(--text);background:none;font-size:clamp(1.2rem,5vw,1.5rem);font-weight:760;letter-spacing:-.035em;line-height:1.15}
+html[data-theme] #liveView .route-overlay :is(.route-save-status,.route-overlay-area) {font-size:.77rem;text-shadow:none;color:var(--muted);padding:0;border:0;box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;margin-top:.35rem}
+html[data-theme] #liveView .route-overlay-area.delivery-area-unassigned{display:none}
+#liveView .route-actions{display:flex;gap:.4rem;align-items:center;flex-shrink:0}
+#liveView .route-actions button{border-radius:15px;min-height:48px;min-width:48px;font-size:.96rem;font-weight:720}
+#liveView .route-actions #routeToggle:not(.running){color:var(--on-accent);background:var(--accent);padding-inline:1.2rem}
+html[data-theme] #liveView .legend {position:static;order:1;display:flex;flex-wrap:wrap;gap:.4rem .75rem;height:auto;padding:.6rem;color:var(--muted);font-size:.75rem;background:var(--panel);border-block:1px solid var(--rh-border-soft,var(--line));backdrop-filter:none}
+html[data-theme] #liveView .stats-grid{gap:.45rem}
+html[data-theme] #liveView .stat-card,
+html[data-theme] #liveView :is(.goal-strip,.smart-coach,.tote-assistant,.auto-detect-card,.recent-card) {
+  border:1px solid var(--rh-line,var(--line));background:var(--panel);box-shadow:none;border-radius:16px;min-width:0;
+}
+html[data-theme] #liveView .stat-card {padding:clamp(.5rem,2.5vw,.94rem)}
+html[data-theme] #liveView .stat-card p {font-size:.72rem;letter-spacing:.035em;color:var(--muted);line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+html[data-theme] #liveView .stat-card strong{font-size:clamp(1.6rem,7.3vw,2.1rem);letter-spacing:-.05em;line-height:1.16;font-variant-numeric:tabular-nums;color:var(--text)}
+html[data-theme] #liveView .stat-card.primary strong {color:var(--accent)}
+html[data-theme] #liveView .stat-card>span {font-size:.78rem;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}
+#liveView .goal-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:.58rem;padding:.88rem}
+#liveView .goal-strip :is(.goal-strip-target,.goal-projection){min-width:0;max-width:none;overflow-wrap:anywhere}
+#liveView #liveBrief span{font-size:.9rem;color:inherit;letter-spacing:0;line-height:1.22}
+#liveView .goal-strip b{font-size:.95rem;font-weight:720;line-height:1.3;white-space:normal}
+#liveView .action-dock {background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none;border-color:var(--line);box-shadow:0 4px 24px #05131f30}
+html[data-theme] #liveView #stopBtn:not(:disabled){color:var(--on-accent);background:var(--accent);box-shadow:inset 0 1px 0 #ffffff55,0 3px 0 var(--inst-base,#0a3d3c)}
+html[data-theme] #liveView #stopBtn:not(:disabled) :is(b,small){color:inherit}
+html[data-theme] #liveView #stopBtn:not(:disabled):active {box-shadow:inset 0 4px 7px #051d29ad}
+@media(max-width:355px){
+  #liveView .route-overlay{align-items:stretch}
+  #liveView .route-actions{width:100%}
+  #liveView .route-actions #routeToggle{flex:1}
+  #liveView .goal-strip{grid-template-columns:minmax(0,1fr)}
+  html[data-theme] #liveView .stat-card strong{font-size:1.38rem}
+}
+@media(min-width:60rem) and (min-height:42rem){
+  #liveView.active:not(.nav-entering){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(22rem,1fr);gap:1rem;align-items:start;padding:1rem;max-width:95rem;margin:auto}
+  #liveView .map-wrap{position:sticky;top:5.15rem;border:1px solid var(--line);border-radius:22px}
+  #liveView #map{height:clamp(300px,calc(100dvh - 23rem),50rem)}
+  #liveView .dashboard{padding:0;min-width:0;width:100%;max-width:none}
+  #liveView .action-dock{position:static;display:grid;transform:none;inset:auto;width:100%;margin-top:1rem}
+  html[data-theme] #driveView:not(.rh-basic):not([data-screen-mode=steady]){max-width:68rem;padding-top:1.5rem}
+  html[data-theme] #driveView[data-card-columns=three]:not(.rh-basic):not([data-screen-mode=steady]):not([data-cards-empty=true]) .drive-instruments{
+    display:grid;grid-template-columns:minmax(26rem,.95fr) minmax(0,1fr);gap:2rem;margin-top:1.5rem;align-items:start;
+  }
+  html[data-theme] #driveView[data-card-columns=three]:not([data-screen-mode=steady]):not([data-cards-empty=true]) .drive-instruments>.speedometer{grid-row:1;grid-column:1}
+  html[data-theme] #driveView[data-card-columns=three]:not([data-screen-mode=steady]):not([data-cards-empty=true]) .drive-instruments>.drive-card-grid{grid-row:1;grid-column:2;grid-auto-rows:minmax(5.2rem,auto)}
+  html[data-theme] #driveView[data-card-columns=three]:is([data-drive-position=top],[data-drive-position=left]):not([data-screen-mode=steady]):not([data-cards-empty=true]) .drive-instruments>.speedometer{grid-column:2}
+  html[data-theme] #driveView[data-card-columns=three]:is([data-drive-position=top],[data-drive-position=left]):not([data-screen-mode=steady]):not([data-cards-empty=true]) .drive-instruments>.drive-card-grid{grid-column:1}
+}

@@ -1,13 +1,13 @@
 {
   "name": "RouteHeat — Delivery Pace",
   "short_name": "RouteHeat",
-  "description": "A private delivery dashboard with customizable Drive layouts, package counts, saved Pit Stops, route weather, delivery maps and workday timelines.",
+  "description": "Your delivery pace, route map and shift receipt. Practice without saving, then track a shift offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#07110f",
-  "theme_color": "#07110f",
+  "orientation": "any",
+  "background_color": "#080f16",
+  "theme_color": "#080f16",
   "icons": [
     {
       "src": "assets/icon-192-v4.png",
