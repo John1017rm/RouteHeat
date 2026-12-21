@@ -1,5 +1,13 @@
 # RouteHeat changelog
 
+## 12.0.1 — Startup and responsiveness · web candidate
+
+- Stopped pending neighborhood work from restarting on sign-in and on its own success notifications. Retry one pending item explicitly. Do not rebuild already finished GPS trails to save optional enrichments.
+- Quieted weather and background sync during launch, navigation, Settings and target entry. Removed an archive write triggered by opening History. Defer distance/load calculations and avoid forced layout for an inactive keypad.
+- Kept delivery cancellation and duplicate guards separate from native tabs and menus. Deferred touch-opened Settings focus until after the first paint.
+- Bounded archive fallback attempts, verified mirror readback and handled synchronous storage exceptions as failed transactions. Kept route failures separate from optional snapshot errors.
+- No deployment, app-store changes, schema changes or new layout.
+
 ## 12.0.0 — The driver’s instrument · web release candidate
 
 - Added a memory-only Practice route accessible in Settings, with familiar controls, a separate receipt, clear exit and no permanent delivery or cloud writes.

@@ -6,6 +6,9 @@
   // Native :active can be delayed until the finger lifts on touch browsers.
   // These controls get the contact treatment, not the delivery duplicate guard.
   const navigation = '#routeHeatNavigation .nav-item,#settingsBtn,#awardsPreview,#routeToggle,#resumeRecovery,#confirmGoal';
+  // Tabs and settings aren't delivery controls. Let the browser decide whether
+  // a scroll becomes a click, without hit-testing the entire layout on release.
+  const browse = '#routeHeatNavigation .nav-item,#settingsBtn,#awardsPreview';
   function bind(root) {
     if (!root?.addEventListener) return;
     let press = null, release = null, last = null;
@@ -18,17 +21,17 @@
       if (!e.isPrimary || e.button!==0) { if(press){press.cancelled=true;clearPaint(press);} return; }
       clearPaint(press); press=null; release=null;
       if (!el || el.disabled) {last=null;return;}
-      press={el,id:e.pointerId,cancelled:false}; el.dataset.rhPress='down';
+      press={el,browse:el.matches(browse),id:e.pointerId,cancelled:false}; el.dataset.rhPress='down';
     },true);
     root.addEventListener('pointermove',e=>{
-      if(press && press.id===e.pointerId && !press.cancelled && !within(press.el,e.clientX,e.clientY)){
+      if(press && press.id===e.pointerId && !press.cancelled && !press.browse && !within(press.el,e.clientX,e.clientY)){
         press.cancelled=true;clearPaint(press);
       }
     },true);
     function end(e,cancelled) {
       if(!press || press.id!==e.pointerId)return;
       clearPaint(press);
-      release={el:press.el,cancelled:cancelled||press.cancelled||!within(press.el,e.clientX,e.clientY)};
+      release={el:press.el,cancelled:cancelled||press.cancelled||(!press.browse&&!within(press.el,e.clientX,e.clientY))};
       press=null;
     }
     root.addEventListener('pointerup',e=>end(e,false),true);
@@ -42,6 +45,7 @@
       // have no physical pointer. Retain the platform's native click behavior.
       if(!e.detail && !(typeof e.pointerId==='number' && e.pointerId>=0 && e.pointerType)){release=null;last=null;return;}
       const completed=release;release=null;
+      if(el.matches(browse)&&(!completed||completed.el===el)&&!el.disabled){last=null;return;}
       if(el.disabled || completed && (completed.cancelled || completed.el!==el)){reject(e);return;}
       if(el.matches(navigation)){last=null;return;}
       const now=e.timeStamp, x=e.clientX,y=e.clientY;

@@ -2,7 +2,7 @@
 // or analytics are recorded. A one-shot tab-scoped flag identifies our own reload.
 (() => {
   const field=document.getElementById('sessionLaunchDetail');
-  const marker='routeheat.approved-update-reload',handoff='routeheat.draft-handoff-reload', version='RouteHeat 12.0.0';
+  const marker='routeheat.approved-update-reload',handoff='routeheat.draft-handoff-reload', version='RouteHeat 12.0.1';
   const show=text=>{if(field)field.textContent=version+' · '+text;};
   const now=Date.now();
   let update=false,refreshedDraft=false;

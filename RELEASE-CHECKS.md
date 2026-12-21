@@ -1,4 +1,39 @@
-# RouteHeat 12.0.0 · web candidate verification
+# RouteHeat 12.0.1 · startup and reliability verification
+
+**For parked testing on the existing web installation. Not published.** No Android or server migration. Synthetic local data and simulated cloud responses; no customer data. The phone symptom was scrolling working but navigation not responding before a route. The repeated work and erroneous warning were reproduced; we did not reproduce a permanently dead iPhone touchscreen.
+
+## Opening before starting a route
+
+Queued Neighborhood Snapshot work could immediately restart on cloud-ready events, repeatedly trying to serialize and save history under storage pressure. A separate quota test with 16 shifts and 25,600 GPS fixes produced 36 archive attempts and eight misleading route warnings on 12.0.0. The candidate starts no old jobs. On explicit retry, failure stays local to the snapshot and can be retried later. Checked the original stops, 25,600 points and 16 gaps after reload. New finished routes can still generate their own report.
+
+Matched startup run in desktop Chromium, mobile viewport 428 × 926, 4× CPU slowdown, synthetic cloud readiness and storage pressure, no active route:
+
+| Metric | 12.0.0 | 12.0.1 |
+|---|---:|---:|
+| Successful navigation and menu taps | 12/12 | 12/12 |
+| Full archive write attempts | 23 | 0 |
+| Misleading route warnings | 4 | 0 |
+| Main-thread tasks over 50 ms | 11 | 4 |
+| Longest such task | 557 ms | 379 ms |
+| Worst input to second animation frame | 176 ms | 114 ms |
+
+The last row approximates response, not measured pixels on a phone. This is a controlled run, not a general speed guarantee. Long tasks remain. Desktop WebKit with a phone-sized viewport and standalone mode simulated passed 40/40 navigation and menu actions across normal, quota-limited and aborted-write cases, including after scrolling. Six shifts with 1,095 stops and 4,800 GPS points remained intact. No physical iPhone or installed iOS Home Screen session was available.
+
+## Recording and recovery checks
+
+- Populated 12.0.0 upgrade: active update blocked; 203 stops and 6,000 fixes preserved with rescue, tote, gap and preferences. Warm offline restart and offline entry of a 3-location, 4-package stop passed. Interrupted Finish restored the exact draft. Retry produced one finished 204-stop route. Normal finish compaction matched 12.0.0, including its GPS gap. Parked rollback kept the result and did not restore a deleted route.
+- Two windows: a displaced writer could not overwrite newer work. Tested 12 hide/show cycles, explicit handoff, renderer loss, a protected Finish and a stale recovery prompt. Simulated storage failures did not falsely acknowledge an unconfirmed stop.
+- Exercised manual, automatic and instant controls, Practice isolation, backup and restore, mixed-version installation rejection and a 180-stop shift with a rescue. Cloud checks used test doubles, not live accounts.
+
+## Check on the phone before relying on this build
+
+1. Park between routes. Make a portable backup and follow the [existing-site instructions](README.md#back-up-install-and-roll-back-on-the-existing-site). Keep the installed icon and site data.
+2. Verify 12.0.1 in Settings. Close all RouteHeat windows and open the same Home Screen icon. As soon as the logo clears, switch Drive → History → Live, scroll, then open and close Settings. Repeat three times. Check that History and the last finish match the backup.
+3. Try entering targets and logging stops in Test mode. If already cached, repeat opening offline. Avoid starting a real shift if navigation still stalls or a real recording warning appears. Note the version, which tap stalled, how long, and the exact warning. Do not clear website data or discard a draft.
+
+---
+
+## Previous: RouteHeat 12.0.0 · web candidate verification
 
 **Decision: ready for parked evaluation; hold public rollout.** This is the existing /RouteHeat/ web app, built from John1017rm/RouteHeat main 30e718d4c4d1701981bec8c0859f3b0778ed6441 (11.2.2). Nothing was published. No Android, store, Supabase, billing or telemetry change. Synthetic profiles only. No evidence of lost confirmed work or duplicate delivery in the completed tests below. This is not a guarantee on physical phones.
 

@@ -586,7 +586,10 @@
     if (!navigator.onLine) { respond({status:'offline',message:'Offline · reconnect to build this snapshot.'});return; }
     if (!session?.user) { respond({status:'signed-out',message:'Sign in to Cloud before building a snapshot.'});return; }
     try {
-      await syncNow(false);if(!await waitForCloudSync())throw new Error('Cloud sync is still busy. Wait a moment, then retry the snapshot.');
+      // Finishing already requested sync. Join it instead of queuing another
+      // full archive cycle while the first is still in flight.
+      if(!syncing)await syncNow(false);
+      if(!await waitForCloudSync())throw new Error('Cloud sync is still busy. Wait a moment, then retry the snapshot.');
       const {data,error}=await invokeSnapshotFunction({routeId,forceRefresh:detail.forceRefresh===true});
       if(error)throw error;const snapshot=data?.snapshot??data;if(!snapshot||Number(snapshot.version)!==1)throw new Error('Neighborhood service returned an incomplete response');
       dispatchNeighborhoodState('ready');respond({status:'ready',snapshot});
@@ -1013,7 +1016,7 @@
     clearTimeout(passiveSyncTimer);passiveSyncTimer=0;
   }
   function passiveBusy(){
-    return document.visibilityState==='hidden'||!!$('#goalModal.open,#recoveryModal.open,#writerConflictModal.open,#routeToggle.running,#experienceChoice[open],#launchScreen:not(.hide)');
+    return (window.RouteHeatHistory?.backgroundDelay?.()||0)>0||document.visibilityState==='hidden'||!!$('#settingsModal.open,#goalModal.open,#recoveryModal.open,#writerConflictModal.open,#routeToggle.running,#experienceChoice[open],#launchScreen:not(.hide)');
   }
   // Session restoration, INITIAL_SESSION, repeated SIGNED_IN and visibility
   // can arrive together. These are refresh hints, not independent edits.
@@ -1023,11 +1026,12 @@
     if(!navigator.onLine){setStatus('offline','Offline. Local tracking remains available.');return;}
     if(!latestCompletedSyncAt)setStatus('pending','Cloud refresh queued · runs between routes. Sync now is available while parked.');
     const elapsed=Date.now()-latestCompletedSyncAt;
-    const wait=elapsed>=0&&elapsed<60000?Math.max(delay,60000-elapsed):delay;
+    const quiet=window.RouteHeatHistory?.backgroundDelay?.()||0;
+    const wait=Math.max(quiet,elapsed>=0&&elapsed<60000?Math.max(delay,60000-elapsed):delay);
     passiveSyncTimer=setTimeout(()=>{
       passiveSyncTimer=0;
       if(!session?.user||!navigator.onLine||document.visibilityState==='hidden')return;
-      if(passiveBusy()){schedulePassiveSync(15000);return;}
+      if(passiveBusy()){schedulePassiveSync(5000);return;}
       void syncNow(false,true);
     },wait);
   }
@@ -1385,7 +1389,10 @@
       if (session) setStatus('offline', 'Offline. Local tracking remains available.');
       dispatchNeighborhoodState('offline');
     });
-    window.addEventListener('routeheat:route-saved', () => syncNow());
+    window.addEventListener('routeheat:route-saved', event => {
+      if(['neighborhood','atmosphere'].includes(event?.detail?.source))schedulePassiveSync();
+      else void syncNow();
+    });
     window.addEventListener('routeheat:history-mutation-ended', () => { if (syncRequested) void syncNow(); });
     window.addEventListener('routeheat:route-deleted', event => {
       if (!event.detail?.alreadyQueued) rememberDeletion(event.detail?.route);

@@ -407,84 +407,93 @@ export function createRouteHeatStorage(options = {}) {
       const primaryRequest = state.get(PRIMARY_KEY);
       primaryRequest.onerror = () => transaction.abort();
       primaryRequest.onsuccess = () => {
-        const primary = primaryRequest.result;
-        const nextSequence = Math.max(sequence, Number(primary?.sequence) || 0) + 1;
-        nextSnapshot = {
-          key: PRIMARY_KEY,
-          formatVersion: 1,
-          sequence: nextSequence,
-          committedAt: Date.now(),
-          logicalClock: Math.max(0, Number(meta.logicalClock ?? getLogicalClock(normalized)) || 0),
-          reason: String(meta.reason || 'app-checkpoint').slice(0, 80),
-          values: normalized,
-          checksum: routeHeatChecksum(normalized)
-        };
-        const previousValid = snapshotValid(primary, current=>validateWithArchive(current,verifiedArchive));
-        if (previousValid) state.put({...primary, key: PREVIOUS_KEY});
-        state.put(nextSnapshot);
-        const previousValues = previousValid ? primary.values : {};
-        const changedKeys = keys.filter(key => previousValues[key] !== normalized[key]);
-        journal.put({
-          sequence: nextSnapshot.sequence,
-          committedAt: nextSnapshot.committedAt,
-          logicalClock: nextSnapshot.logicalClock,
-          reason: nextSnapshot.reason,
-          checksum: nextSnapshot.checksum,
-          changedKeys
-        });
-        const activeRaw = activeKey ? normalized[activeKey] : null;
-        const currentActiveMeta = activeRouteMeta(activeRaw);
-        if (activeKey && currentActiveMeta) {
-          const activeValues = {[activeKey]: activeRaw};
-          state.put({
-            key: ACTIVE_CURRENT_KEY,
+        // WebKit may throw during put(), before an error event is dispatched.
+        // Abort the whole write so a partial checkpoint cannot be promoted.
+        try {
+          if(meta.optional&&meta.isCurrent&&!meta.isCurrent()){transaction.abort();return;}
+          const primary = primaryRequest.result;
+          const nextSequence = Math.max(sequence, Number(primary?.sequence) || 0) + 1;
+          nextSnapshot = {
+            key: PRIMARY_KEY,
             formatVersion: 1,
+            sequence: nextSequence,
+            committedAt: Date.now(),
+            logicalClock: Math.max(0, Number(meta.logicalClock ?? getLogicalClock(normalized)) || 0),
+            reason: String(meta.reason || 'app-checkpoint').slice(0, 80),
+            values: normalized,
+            checksum: routeHeatChecksum(normalized)
+          };
+          const previousValid = snapshotValid(primary, current=>validateWithArchive(current,verifiedArchive));
+          if (previousValid) state.put({...primary, key: PREVIOUS_KEY});
+          state.put(nextSnapshot);
+          const previousValues = previousValid ? primary.values : {};
+          const changedKeys = keys.filter(key => previousValues[key] !== normalized[key]);
+          journal.put({
             sequence: nextSnapshot.sequence,
             committedAt: nextSnapshot.committedAt,
             logicalClock: nextSnapshot.logicalClock,
             reason: nextSnapshot.reason,
-            actionSignature: `${currentActiveMeta.routeId}:${currentActiveMeta.stops}:${currentActiveMeta.trackPoints}:${nextSnapshot.reason}`,
-            activeMeta: currentActiveMeta,
-            activeRaw,
-            activeChecksum: routeHeatChecksum(activeValues)
+            checksum: nextSnapshot.checksum,
+            changedKeys
           });
-        } else if (activeKey) {
-          const activeValues = {[activeKey]: null};
-          state.put({
-            key: ACTIVE_CURRENT_KEY,
-            formatVersion: 1,
-            sequence: nextSnapshot.sequence,
-            committedAt: nextSnapshot.committedAt,
-            logicalClock: nextSnapshot.logicalClock,
-            reason: nextSnapshot.reason,
-            cleared: true,
-            clearedRouteId: String(meta.clearedRouteId || ''),
-            activeMeta: null,
-            activeRaw: null,
-            activeChecksum: routeHeatChecksum(activeValues)
-          });
+          const activeRaw = activeKey ? normalized[activeKey] : null;
+          const currentActiveMeta = activeRouteMeta(activeRaw);
+          if (activeKey && currentActiveMeta) {
+            const activeValues = {[activeKey]: activeRaw};
+            state.put({
+              key: ACTIVE_CURRENT_KEY,
+              formatVersion: 1,
+              sequence: nextSnapshot.sequence,
+              committedAt: nextSnapshot.committedAt,
+              logicalClock: nextSnapshot.logicalClock,
+              reason: nextSnapshot.reason,
+              actionSignature: `${currentActiveMeta.routeId}:${currentActiveMeta.stops}:${currentActiveMeta.trackPoints}:${nextSnapshot.reason}`,
+              activeMeta: currentActiveMeta,
+              activeRaw,
+              activeChecksum: routeHeatChecksum(activeValues)
+            });
+          } else if (activeKey) {
+            const activeValues = {[activeKey]: null};
+            state.put({
+              key: ACTIVE_CURRENT_KEY,
+              formatVersion: 1,
+              sequence: nextSnapshot.sequence,
+              committedAt: nextSnapshot.committedAt,
+              logicalClock: nextSnapshot.logicalClock,
+              reason: nextSnapshot.reason,
+              cleared: true,
+              clearedRouteId: String(meta.clearedRouteId || ''),
+              activeMeta: null,
+              activeRaw: null,
+              activeChecksum: routeHeatChecksum(activeValues)
+            });
+          }
+          const activeMeta = meta.activeCheckpoint ? currentActiveMeta : null;
+          if (activeMeta) {
+            const activeValues = {[activeKey]: activeRaw};
+            activeCheckpoints.put({
+              formatVersion: 1,
+              sequence: nextSnapshot.sequence,
+              committedAt: nextSnapshot.committedAt,
+              logicalClock: nextSnapshot.logicalClock,
+              reason: nextSnapshot.reason,
+              actionSignature: `${activeMeta.routeId}:${activeMeta.stops}:${activeMeta.trackPoints}:${nextSnapshot.reason}`,
+              activeMeta,
+              activeRaw,
+              activeChecksum: routeHeatChecksum(activeValues)
+            });
+          }
+          const keysRequest = journal.getAllKeys();
+          keysRequest.onsuccess = () => {
+            const journalKeys = (keysRequest.result || []).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+            journalKeys.slice(0, Math.max(0, journalKeys.length - journalLimit)).forEach(key => journal.delete(key));
+          };
+          if (activeMeta) pruneCheckpointStore(activeCheckpoints, activeMeta.routeId);
+        } catch(error) {
+          try { transaction.abort(); } catch { /* Already aborted. */ }
+          reject(error);
+          return;
         }
-        const activeMeta = meta.activeCheckpoint ? currentActiveMeta : null;
-        if (activeMeta) {
-          const activeValues = {[activeKey]: activeRaw};
-          activeCheckpoints.put({
-            formatVersion: 1,
-            sequence: nextSnapshot.sequence,
-            committedAt: nextSnapshot.committedAt,
-            logicalClock: nextSnapshot.logicalClock,
-            reason: nextSnapshot.reason,
-            actionSignature: `${activeMeta.routeId}:${activeMeta.stops}:${activeMeta.trackPoints}:${nextSnapshot.reason}`,
-            activeMeta,
-            activeRaw,
-            activeChecksum: routeHeatChecksum(activeValues)
-          });
-        }
-        const keysRequest = journal.getAllKeys();
-        keysRequest.onsuccess = () => {
-          const journalKeys = (keysRequest.result || []).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-          journalKeys.slice(0, Math.max(0, journalKeys.length - journalLimit)).forEach(key => journal.delete(key));
-        };
-        if (activeMeta) pruneCheckpointStore(activeCheckpoints, activeMeta.routeId);
       };
       transaction.oncomplete = () => resolve(nextSnapshot);
       transaction.onabort = () => reject(transaction.error || primaryRequest.error || new Error('IndexedDB transaction aborted'));
@@ -495,15 +504,15 @@ export function createRouteHeatStorage(options = {}) {
     try {
       local?.setItem(MARKER_KEY, JSON.stringify({formatVersion: 1, sequence, committedAt: snapshot.committedAt, logicalClock: snapshot.logicalClock, checksum: snapshot.checksum}));
     } catch {}
-    emit({state: 'saved', backend, sequence, at: snapshot.committedAt, reason: snapshot.reason, message: 'Route data protected on this device'});
+    if(!meta.optional)emit({state: 'saved', backend, sequence, at: snapshot.committedAt, reason: snapshot.reason, message: 'Route data protected on this device'});
     return {backend, committed: true, snapshot};
   };
 
   const commit = (overrides = null, meta = {}) => {
     const values = capture(overrides);
-    emit({state: 'saving', backend, message: backend === 'indexedDB' ? 'Protecting route data…' : 'Saving on this device…'});
+    if(!meta.optional)emit({state: 'saving', backend, message: backend === 'indexedDB' ? 'Protecting route data…' : 'Saving on this device…'});
     commitQueue = commitQueue.catch(() => {}).then(() => commitNow(values, meta)).catch(error => {
-      emit({state: 'error', backend, error, message: 'New checkpoint could not be written · keep this route open; earlier verified checkpoints remain safe'});
+      if(!meta.optional)emit({state: 'error', backend, error, message: 'New checkpoint could not be written · keep this route open; earlier verified checkpoints remain safe'});
       throw error;
     });
     return commitQueue;
@@ -523,41 +532,49 @@ export function createRouteHeatStorage(options = {}) {
       const transaction = database.transaction([STATE_STORE, ACTIVE_CHECKPOINT_STORE], 'readwrite');
       const state = transaction.objectStore(STATE_STORE);
       const activeCheckpoints = transaction.objectStore(ACTIVE_CHECKPOINT_STORE);
-      if (!activeMeta) {
-        const activeValues = {[activeKey]: null};
-        state.put({
-          key: ACTIVE_CURRENT_KEY,
-          formatVersion: 1,
-          sequence: nextSequence,
-          committedAt,
-          logicalClock,
-          reason,
-          cleared: true,
-          clearedRouteId: String(meta.clearedRouteId || ''),
-          activeMeta: null,
-          activeRaw: null,
-          activeChecksum: routeHeatChecksum(activeValues)
-        });
-      } else {
-        const activeValues = {[activeKey]: raw};
-        const record = {
-          key: ACTIVE_CURRENT_KEY,
-          formatVersion: 1,
-          sequence: nextSequence,
-          committedAt,
-          logicalClock,
-          reason,
-          actionSignature: `${activeMeta.routeId}:${activeMeta.stops}:${activeMeta.trackPoints}:${reason}`,
-          activeMeta,
-          activeRaw: raw,
-          activeChecksum: routeHeatChecksum(activeValues)
-        };
-        state.put(record);
-        if (meta.activeCheckpoint) {
-          const {key, ...checkpoint} = record;
-          activeCheckpoints.put(checkpoint);
-          pruneCheckpointStore(activeCheckpoints, activeMeta.routeId);
+      // WebKit may throw during put(), before an error event is dispatched.
+      // Abort the whole write so a partial checkpoint cannot be promoted.
+      try {
+        if (!activeMeta) {
+          const activeValues = {[activeKey]: null};
+          state.put({
+            key: ACTIVE_CURRENT_KEY,
+            formatVersion: 1,
+            sequence: nextSequence,
+            committedAt,
+            logicalClock,
+            reason,
+            cleared: true,
+            clearedRouteId: String(meta.clearedRouteId || ''),
+            activeMeta: null,
+            activeRaw: null,
+            activeChecksum: routeHeatChecksum(activeValues)
+          });
+        } else {
+          const activeValues = {[activeKey]: raw};
+          const record = {
+            key: ACTIVE_CURRENT_KEY,
+            formatVersion: 1,
+            sequence: nextSequence,
+            committedAt,
+            logicalClock,
+            reason,
+            actionSignature: `${activeMeta.routeId}:${activeMeta.stops}:${activeMeta.trackPoints}:${reason}`,
+            activeMeta,
+            activeRaw: raw,
+            activeChecksum: routeHeatChecksum(activeValues)
+          };
+          state.put(record);
+          if (meta.activeCheckpoint) {
+            const {key, ...checkpoint} = record;
+            activeCheckpoints.put(checkpoint);
+            pruneCheckpointStore(activeCheckpoints, activeMeta.routeId);
+          }
         }
+      } catch(error) {
+        try { transaction.abort(); } catch { /* Already aborted. */ }
+        reject(error);
+        return;
       }
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error || new Error('IndexedDB active-route transaction aborted'));
