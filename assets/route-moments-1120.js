@@ -81,9 +81,14 @@
     const host=doc.getElementById(doc.body.classList.contains('drive-bars-minimized')?'driveCompactBar':'routeHeatHeader');
     if(!host)return false;
     hide();lastAt=now;lastPriority=item.priority;
-    node=doc.createElement('aside');node.id='routeMomentHud';node.dataset.kind=item.group;node.setAttribute('role','status');node.setAttribute('aria-live','polite');node.setAttribute('aria-atomic','true');
+    node=doc.createElement('aside');node.id='routeMomentHud';node.dataset.kind=item.group;node.dataset.tone=item.tone||'celebrate';node.setAttribute('role','status');node.setAttribute('aria-live','polite');node.setAttribute('aria-atomic','true');
     const make=(tag,cls,txt)=>{const el=doc.createElement(tag);el.className=cls;el.textContent=txt||'';return el;};
     const badge=make('span','moment-seal',item.badge),copy=make('div','moment-copy');badge.setAttribute('aria-hidden','true');
+    if(item.unit){
+      badge.classList.add('measured');
+      badge.append(make('small','moment-unit',item.unit));
+      if(item.group==='insight')badge.removeAttribute('aria-hidden');
+    }
     const caption=make('small','moment-caption',item.eyebrow);copy.append(caption,make('b','moment-title',item.title),make('span','moment-detail',item.detail));
     if(item.extra)copy.append(make('span','moment-forecast',item.extra));node.append(badge,copy);
     if(root.scrollY>8){

@@ -3,6 +3,36 @@
    ownership of a phone call, music session, mute switch or output device. */
 (() => {
   'use strict';
+  // Hz, offset, duration, peak. A bright D-major lift, two quiet taps,
+  // and a lower, descending D-minor reply. Never an alarm or a loop.
+  const lift=[[587.33,0,.195,.18],[739.99,.082,.2,.17],[880,.166,.26,.19],[1174.66,.305,.315,.21]];
+  const steady=[[659.25,0,.19,.16],[659.25,.152,.23,.115]];
+  const ease=[[880,0,.21,.15],[698.46,.133,.235,.16],[587.33,.285,.31,.17]];
+  const recentUpdates=new WeakMap();
+  function playUpdate(ctx,tone,volume){
+    // Called only through play(): use its interruptible output and clock.
+    if(ctx?.state!=='running'||!Number.isFinite(volume)||volume<=0)return false;
+    const notes=tone==='positive'||tone==='rare'?lift:
+      tone==='negative'||tone==='notice'||tone==='warning'?ease:steady;
+    const now=ctx.currentTime,last=recentUpdates.get(ctx);
+    if(last?.notes===notes&&now>=last.at&&now-last.at<.12)return false;
+    const level=Math.min(100,volume)/100;
+    for(const [hz,offset,length,peak] of notes){
+      const start=now+.012+offset,end=start+length,amp=peak*level;
+      const voice=ctx.createOscillator(),env=ctx.createGain();
+      voice.type=notes===lift?'triangle':'sine';
+      voice.frequency.setValueAtTime(hz,start);
+      env.gain.setValueAtTime(.0001,start);
+      env.gain.exponentialRampToValueAtTime(amp,start+(notes===lift?.009:.016));
+      env.gain.exponentialRampToValueAtTime(amp*.45,start+.061);
+      env.gain.exponentialRampToValueAtTime(.0001,end);
+      voice.connect(env);env.connect(ctx.destination);
+      voice.onended=()=>{voice.disconnect();env.disconnect();};
+      voice.start(start);voice.stop(end+.005);
+    }
+    recentUpdates.set(ctx,{notes,at:now});
+    return true;
+  }
   function create(options={}) {
     const win=options.window||window, doc=options.document||win.document;
     const now=options.now||Date.now, later=options.setTimeout||((f,n)=>win.setTimeout(f,n));
@@ -271,5 +301,5 @@
     function dispose(){disposing=true;interrupt();unbind.splice(0).forEach(f=>f());bound=false;detach();announce();}
     return Object.freeze({bind,dispose,play,warm,repair,gesture,refresh,status});
   }
-  (typeof window==='object'?window:globalThis).RouteHeatAudio=Object.freeze({create});
+  (typeof window==='object'?window:globalThis).RouteHeatAudio=Object.freeze({create,playUpdate});
 })();

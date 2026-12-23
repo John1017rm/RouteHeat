@@ -1,5 +1,12 @@
 # RouteHeat changelog
 
+## 12.0.2 — Recent pace and route updates · web candidate
+
+- Pace Ribbon: use up to 10 active same-phase stop intervals for rate, label and pace color. Add Very fast at 125% of goal. Preserve the whole-shift dial, progress, saved choices and other palettes.
+- Route Moments: distinguish positive, caution and neutral intervals and hourly updates with short cues, directional artwork, compact and full presentations, comparison times and parked previews. Suppress obsolete sounds after a newer stop or undo.
+- Performance: keep optional history analysis outside the delivery tap. Reuse road timing totals without constructing map paths for live notices. Skip work between eligible comparisons and defer distant settings sections.
+- Web only. No database, permissions, app store or live map feature change.
+
 ## 12.0.1 — Startup and responsiveness · web candidate
 
 - Stopped pending neighborhood work from restarting on sign-in and on its own success notifications. Retry one pending item explicitly. Do not rebuild already finished GPS trails to save optional enrichments.

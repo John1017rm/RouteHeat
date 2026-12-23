@@ -1,4 +1,38 @@
-# RouteHeat 12.0.1 · startup and reliability verification
+# RouteHeat 12.0.2 · release checks
+
+**Local web candidate only.** Baseline: extracted 12.0.1. All tests used synthetic routes, local browsers and disposable profiles. No Android build, production sync, physical iPhone or release deployment.
+
+## Responsiveness
+
+Chromium, phone-sized 428 × 926 touch viewport, CPU slowed 4×. One matched late-shift trace per build: 203 starting stops, 6,000 GPS fixes, three saved shifts, feedback enabled, 12 location taps and 12 stop taps. Times are milliseconds.
+
+| Measurement | 12.0.1 | 12.0.2 |
+|---|---:|---:|
+| Median stop click handling | 118.6 | 51.8 |
+| Median stop input to next traced paint | 29.3 | 22.8 |
+| Worst stop input to next traced paint | 41.9 | 43.6 |
+| Median release to verified local mirror | 38.0 | 24.0 |
+| Median release to checkpoint transaction complete | 343.1 | 177.2 |
+| Worst stop-related long task | 525 | 226 |
+
+Separate startup stress case: 12/12 taps worked on each version, no full archive write attempts or false storage warnings. Peak long task 653 → 444 ms; worst input to second frame 172 → 168 ms. In WebKit, 40/40 pre-route actions passed across normal, full storage and aborted-transaction scenarios. Bottom Settings controls scrolled, focused and opened in both engines.
+
+These are small local samples, not guarantees of responsiveness or actual screen presentation. Not every measurement improved. First opens and large histories can still pause, and iOS may terminate a backgrounded web app.
+
+## Function checks
+
+- Ribbon: actual Drive screen, Chromium and WebKit, both themes. 22.3 overall, 40.2 recent (Very fast), 32.9 last stop. A five-minute pause did not count. Rate updated after a package tap. No more than 11 stop reads for the sample.
+- Alerts: 11 synthetic integration cases with positive, negative, neutral, compact, full, ahead, behind, equal, newer stops and Undo. Tested category preferences, quiet behavior, parked previews and reduced motion. Chromium offline audio rendering verified tones, gain and duration. Simulated WebKit lacked Web Audio; physical sound including interruption recovery still needs phone testing.
+- Optional road summaries agreed with Atlas on all 16 tested road cells, including pause/gap exclusions, with cancellation and cache invalidation. No live heat map was added.
+- Passed manual/automatic safeguards, 16 input/accessibility cases, Test mode isolation, two-window takeover, storage failure and retry, interrupted Finish, a complete 180-stop offline shift, populated 12.0.1 upgrade, rollback and stale-resource rejection. No live account access or device stress with a full day's heat or battery use.
+
+## Parked phone check
+
+[Back up and update between shifts](README.md#back-up-install-and-roll-back-on-the-existing-site). Confirm 12.0.2, then try tabs immediately after launch. Open Settings → Route Moments → Try a Moment and compare Rhythm up with Longer section, with sound on and again muted. In Test mode compare recent pace with the dial after several stops. Verify History is unchanged. Avoid deleting the Home Screen icon or clearing site data.
+
+---
+
+## Previous: RouteHeat 12.0.1 · startup and reliability verification
 
 **For parked testing on the existing web installation. Not published.** No Android or server migration. Synthetic local data and simulated cloud responses; no customer data. The phone symptom was scrolling working but navigation not responding before a route. The repeated work and erroneous warning were reproduced; we did not reproduce a permanently dead iPhone touchscreen.
 

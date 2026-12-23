@@ -3,17 +3,29 @@
 ((root)=>{
   'use strict';
   const fields=['pace','rate','remaining','locations','packages','percent'];
-  const labels={ready:'Ready',learning:'Learning pace',paused:'Paused',fast:'Fast pace',steady:'On pace',slow:'Slower pace',nogoal:'No pace goal'};
-  const marks={ready:'·',learning:'·',paused:'Ⅱ',fast:'↗',steady:'≈',slow:'↘',nogoal:'·'};
+  const labels={ready:'Ready',learning:'Learning pace',paused:'Paused',veryfast:'Very fast',fast:'Fast pace',steady:'On pace',slow:'Slower pace',nogoal:'No pace goal'};
+  const marks={ready:'·',learning:'·',paused:'Ⅱ',veryfast:'↑',fast:'↗',steady:'≈',slow:'↘',nogoal:'·'};
   const nodes=new WeakMap();
   const known=n=>Number.isSafeInteger(n)&&n>=0;
   const positive=n=>Number.isFinite(n)&&n>0;
-  function paceModel({active,paused,count,elapsed,actual,goal}){
-    const settled=count>=2&&elapsed>=300000&&positive(actual);
-    // Compare raw pace/goal, exactly as the Drive instrument does.
-    const ratio=settled&&positive(goal)?actual/goal:0;
-    const tone=!active?'ready':paused?'paused':!positive(goal)?'nogoal':!settled?'learning':ratio>=1.03?'fast':ratio>=.93?'steady':'slow';
-    return {tone,label:labels[tone],rate:active&&settled?actual.toFixed(1):null,goal:active&&positive(goal)?goal:null};
+  function paceModel({active,paused,stops,phaseId,goal}){
+    // Eleven completed stops bound ten measured intervals. activeElapsed
+    // excludes breaks. Never span a rescue transfer or a synthetic recovery.
+    const end=active&&Array.isArray(stops)?stops.length-1:-1;
+    let latest=0,earliest=0,intervals=0;
+    for(let i=end;i>=0&&i>=end-10;i--){
+      const stop=stops[i],time=stop?.activeElapsed;
+      if(!Number.isFinite(time)||time<0||stop.corrected||stop.provisional||stop.pending||stop.requiresReview||/^(?:correction|recovered|recovery)(?:-|$)/.test(stop.source||''))break;
+      if(i===end){phaseId=phaseId??stop.phaseId;latest=time;}
+      if(stop.phaseId!==phaseId||(i<end&&time>=earliest))break;
+      earliest=time;intervals=end-i;
+    }
+    // Use total active time, not an average of rates (which overweights
+    // quick stops). An unfinished stop doesn't change the completed sample.
+    const recent=intervals>=2?intervals*3600000/(latest-earliest):0;
+    const ratio=positive(goal)?recent/goal:0;
+    const tone=!active?'ready':paused?'paused':!positive(goal)?'nogoal':!recent?'learning':ratio>=1.25?'veryfast':ratio>=1.03?'fast':ratio>=.93?'steady':'slow';
+    return {tone,label:labels[tone],rate:recent?recent.toFixed(1):null,intervals,goal:active&&positive(goal)?goal:null};
   }
   function totalsModel(d){
     const n=known(d.count)?d.count:0,planned=known(d.planned)&&d.planned>0?d.planned:null,
@@ -60,6 +72,7 @@
       else if(k==='rate'){if(p?.rate)words.push(p.rate+' stops per hour');}
       else words.push(t[k].replace(/ loc$/,' locations').replace(/ pkg( planned)?$/,' packages$1').replace('Percent —','Percent unknown').replace('<1%','Less than one percent'));
     }
+    if(p?.rate&&(d.visible.includes('pace')||d.visible.includes('rate')))words.push('Recent delivery pace over the last '+p.intervals+' stop intervals, excluding breaks');
     const s=words.join('. ');
     if(d.host.getAttribute('role')==='img')put(d.host,'aria-label','Sample: '+s);
     else put(d.host,'aria-valuetext',s);
@@ -81,7 +94,7 @@
     const d=ensure(host),p=paceModel(value),last=d.reading;
     // A full paint updates preferences first. The timer only writes on a change
     // of state or displayed tenth; labels never announce each second.
-    const key=[p.tone,d.visible.includes('rate')?p.rate:'',p.goal,d.prefsKey].join('|');
+    const key=[p.tone,d.visible.includes('rate')?p.rate:'',p.intervals,p.goal,d.prefsKey].join('|');
     if(last&&key===d.readKey)return;d.readKey=key;d.reading=p;
     put(d.el,'data-ribbon-tone',p.tone);
     if(d.visible.includes('pace')){text(d.refs.mark,marks[p.tone]);text(d.refs.label,p.label);}
@@ -92,7 +105,7 @@
     if(!host)return;const a={...appearance,progress:'ribbon',showProgress:true};
     put(host,'role','img');
     workload(host,a,{active:true,count:120,planned:180,locations:153,locPlan:null,pkgDone:198,packagePlan:280,missing:0,partialPlan:false});
-    reading(host,a,{active:true,paused:false,count:120,elapsed:120/26*3600000,actual:26,goal:24});
+    reading(host,a,{active:true,paused:false,stops:Array.from({length:11},(_,i)=>({activeElapsed:Math.round(i*3600000/26)})),goal:24});
   }
   root.RouteHeatPaceRibbon=Object.freeze({workload,reading,preview,paceModel,totalsModel});
 })(typeof window==='object'?window:globalThis);

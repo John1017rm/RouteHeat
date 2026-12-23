@@ -31,9 +31,10 @@
       const n=parcels(s);
       if(n!==null){count+=n;known++;}
     }
-    const context=[uncertain?'':remaining(verified,plan(r)),m.comparison?copy.detail:'',copy.eta].filter(Boolean).join(' · ');
+    const context=[uncertain?'':remaining(verified,plan(r)),m.comparison&&!uncertain?copy.detail:'',copy.eta].filter(Boolean).join(' · ');
     const detail=plural(stops,uncertain?'verified stop':'stop')+' · '+(known?plural(count,'package')+' counted':'No package counts');
     return {id:m.key,category:'hourly',kind:'hourly',value:String(stops),priority:91,
+      tone:uncertain||!m.comparison?'steady':copy.tone,unit:uncertain?'verified '+(stops===1?'stop':'stops'):stops===1?'stop':'stops',
       title:r.startedAt>from?'Since you started':'Your last hour',detail,context:context||copy.when||'',
       at:m.at,series};
   }
@@ -86,6 +87,8 @@
       ['places','sameMinute','Same minute yesterday!','2:17 PM','You logged a delivery near here at 2:17 PM yesterday.','Two shifts · the same clock minute'],
       ['records','streak','Five in a row!','5×','5 consecutive multi-location stops covered 13 locations.','41 stops remaining'],
       ['hourly','hourly','Your last hour','24','24 stops · 39 packages counted','52 stops remaining · Est. finish 5:30–5:50 PM'],
+      ['records','insight','Rhythm up','28%','1m 12s between stops · 1m 40s recent median','Stop 87 · 2:17 PM',null,'positive','quicker'],
+      ['records','insight','Longer section','45%','2m 25s between stops · 1m 40s recent median','Stop 88 · 2:20 PM',null,'notice','longer'],
       ['finish','finish','Shift saved!','180','180 stops · 216 locations · 322 packages counted','Saved on this device'],
       ['progress','quarter','One quarter down!','25%','45 stops complete. 135 left.','45 of 180 planned stops',25],
       ['progress','threeQuarter','Home stretch!','75%','135 stops complete. 45 left.','135 of 180 planned stops',75],
@@ -98,8 +101,9 @@
       ['records','lifetime','Lifetime locations','1,000','Confirmed delivery locations across this shift and saved routes.','74 stops remaining'],
       ['records','rescue','Rescue contribution','10','10 stops on this rescue · 15 packages counted.','7 stops remaining'],
       ['records','hour','New personal best','27','27 delivery stops in a rolling hour. Previous route best: 24.','93 stops remaining']
-    ].map(([category,kind,title,value,detail,context,progress])=>({
-      id:'preview:'+kind,preview:true,category,kind,title,value,detail,context,priority:100,
+    ].map(([category,kind,title,value,detail,context,progress,tone,unit])=>({
+      id:'preview:'+kind+(tone?':'+tone:''),preview:true,tone,unit,category,kind,title,value,detail,context,priority:100,
+      ...(kind==='insight'?{timing:[tone==='positive'?'1m 12s':'2m 25s','1m 40s']}:{}),
       ...(progress?{progress}:{}),...(kind==='hourly'?{series:[4,2,6,5,3,4]}:{})
     }));
   }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="routeheat-release" content="12.0.1">
+  <meta name="routeheat-release" content="12.0.2">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080f16">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,29 +26,29 @@
   <link rel="stylesheet" href="assets/package-insights.css?v=10.2.0-r2">
   <link rel="stylesheet" href="assets/pitstops.css?v=10.2.0-r2">
   <link rel="stylesheet" href="assets/route-atmosphere-910.css?v=10.2.0-r2">
-  <link rel="stylesheet" href="assets/calendar-summary.css?v=12.0.1-r1">
+  <link rel="stylesheet" href="assets/calendar-summary.css?v=12.0.2-r1">
   <link rel="stylesheet" href="assets/polish-910.css?v=10.2.0-r2">
   <link rel="stylesheet" href="assets/timeline-910.css?v=10.2.0-r2">
   <link rel="stylesheet" href="assets/drive-controls-920.css?v=10.2.0-r2">
-  <link rel="stylesheet" href="assets/atlas-1000.css?v=12.0.1-r1">
-  <link rel="stylesheet" href="assets/drive-1000.css?v=12.0.1-r1">
+  <link rel="stylesheet" href="assets/atlas-1000.css?v=12.0.2-r1">
+  <link rel="stylesheet" href="assets/drive-1000.css?v=12.0.2-r1">
   <link rel="stylesheet" href="assets/drive-1010.css?v=10.2.0-r2">
   <title>RouteHeat — Delivery Pace</title>
   <link rel="stylesheet" href="assets/drive-1020.css?v=10.2.1-r1">
-  <link rel="stylesheet" href="assets/shift-receipt-1100.css?v=12.0.1-r1">
-  <link rel="stylesheet" href="assets/precision-1100.css?v=12.0.1-r1">
-  <link rel="stylesheet" href="assets/drive-craft-1110.css?v=12.0.1-r1">
-  <link rel="stylesheet" href="assets/drive-info-1110.css?v=12.0.1-r1">
+  <link rel="stylesheet" href="assets/shift-receipt-1100.css?v=12.0.2-r1">
+  <link rel="stylesheet" href="assets/precision-1100.css?v=12.0.2-r1">
+  <link rel="stylesheet" href="assets/drive-craft-1110.css?v=12.0.2-r1">
+  <link rel="stylesheet" href="assets/drive-info-1110.css?v=12.0.2-r1">
   <link rel="stylesheet" href="assets/routeheat-layout-library-1110.css?v=11.1.0-r1">
-  <link rel="stylesheet" href="assets/routeheat-nav-1111.css?v=12.0.1-r1">
-  <link rel="stylesheet" href="assets/pace-instrument-1111.css?v=12.0.1-r1">
+  <link rel="stylesheet" href="assets/routeheat-nav-1111.css?v=12.0.2-r1">
+  <link rel="stylesheet" href="assets/pace-instrument-1111.css?v=12.0.2-r1">
   <link rel="stylesheet" href="assets/routeheat-stop-times-1111.css?v=11.1.1-r1">
-  <link rel="stylesheet" href="assets/launch-1111.css?v=12.0.1-r1">
+  <link rel="stylesheet" href="assets/launch-1111.css?v=12.0.2-r1">
   <link rel="stylesheet" href="assets/audio-settings-1112.css?v=11.1.2-r1">
   <link rel="stylesheet" href="assets/routeheat-hourly-1112.css?v=11.1.2-r1">
-  <link rel="stylesheet" href="assets/pace-ribbon-1113.css?v=12.0.1-r1">
-  <link rel="stylesheet" href="assets/basic-drive-1120.css?v=12.0.1-r1">
-  <link rel="stylesheet" href="assets/route-moments-1120.css?v=12.0.1-r1">
+  <link rel="stylesheet" href="assets/pace-ribbon-1113.css?v=12.0.2-r1">
+  <link rel="stylesheet" href="assets/basic-drive-1120.css?v=12.0.2-r1">
+  <link rel="stylesheet" href="assets/route-moments-1120.css?v=12.0.2-r1">
 </head>
 <body>
   <dialog id="momentPanel" aria-labelledby="momentPanelTitle">
@@ -67,7 +67,7 @@
         <label>Stops<input id="stopMarks" placeholder="65, 125, 175"></label>
         <label>Counted packages<input id="packageMarks" placeholder="150, 275"></label>
       </details>
-      <h3>Try a Moment</h3><p>Parked previews use example data and your sound and motion choices. No route or awards change.</p>
+      <h3>Try a Moment</h3><p>Parked previews use example data and your sound and motion choices. Try Rhythm up for a rising chime, Longer section for a softer fall, or Your last hour for a neutral update. No route or awards change.</p>
       <div id="msGallery"></div>
     </section>
     <div id="msShelf" hidden></div>
@@ -77,12 +77,12 @@
     <header><div><img width="28" height="28" src="assets/icon-192-v4.png" alt=""><b>RouteHeat</b></div><button type="button" id="msClose" aria-label="Close Moment">×</button></header>
     <div id="msContent"><div id="msHero">
       <span id="msEyebrow"></span><h2 id="msTitle"></h2>
-      <div id="msInstrument"><div id="msArt"></div><span id="msValue"></span><div id="msBurst" aria-hidden="true"></div></div>
+      <div id="msInstrument"><div id="msArt"></div><span id="msValue"></span><span id="msUnit" hidden></span><div id="msBurst" aria-hidden="true"></div></div>
       <p id="msDetail"></p><p id="msContext"></p><div id="msExtras"></div>
     </div></div>
     <footer><button id="msUndo" type="button" hidden>Undo stop</button><button id="msBack" type="button" autofocus>Back to route</button></footer>
   </dialog>
-  <div id="launchScreen" class="launch-screen" aria-hidden="true"><div class="launch-glow"></div><span class="launch-logo"><img src="assets/icon-192-v4.png" alt=""></span><strong>RouteHeat</strong><small>DRIVER INSTRUMENTS</small><i aria-hidden="true"></i><span class="launch-version">Version 12.0.1</span></div>
+  <div id="launchScreen" class="launch-screen" aria-hidden="true"><div class="launch-glow"></div><span class="launch-logo"><img src="assets/icon-192-v4.png" alt=""></span><strong>RouteHeat</strong><small>DRIVER INSTRUMENTS</small><i aria-hidden="true"></i><span class="launch-version">Version 12.0.2</span></div>
   <div class="app-shell">
     <dialog id="experienceChoice" class="rh-experience-dialog" aria-labelledby="experienceTitle">
       <p class="bx-kicker">ROUTEHEAT / DRIVE</p><h2 id="experienceTitle">Choose your drive.</h2>
@@ -784,16 +784,16 @@
             <div class="studio-fields"><label>Ribbon finish<select id="driveRibbonLook"><option value="gradient">Gradient</option><option value="splits">Quarters</option><option value="solid">Solid</option></select></label>
               <label>Color palette<select id="driveRibbonPalette" aria-describedby="driveRibbonPaletteHelp"><option value="pace">Pace</option><option value="aurora">Aurora</option><option value="ember">Ember</option></select></label>
             </div>
-            <p id="driveRibbonPaletteHelp" class="studio-note">Pace colors change with your delivery pace.</p>
+            <p id="driveRibbonPaletteHelp" class="studio-note">Pace colors change with your recent delivery pace.</p>
             <label class="studio-progress-toggle"><input type="checkbox" id="driveRibbonGlow"><span>Soft edge glow</span></label>
             <details class="ribbon-readouts" id="driveRibbonReadouts"><summary>Ribbon readings <span id="driveRibbonFieldCount"></span></summary>
               <div class="ribbon-field-grid" role="group" aria-label="Optional ribbon readings">
-                <label><input type="checkbox" data-ribbon-field="pace">Pace vs goal</label><label><input type="checkbox" data-ribbon-field="rate">Stops per hour</label>
+                <label><input type="checkbox" data-ribbon-field="pace">Recent pace vs goal</label><label><input type="checkbox" data-ribbon-field="rate">Recent stops per hour</label>
                 <label><input type="checkbox" data-ribbon-field="remaining">Stops left</label><label><input type="checkbox" data-ribbon-field="locations">Locations</label>
                 <label><input type="checkbox" data-ribbon-field="packages">Packages</label><label><input type="checkbox" data-ribbon-field="percent">Percent complete</label>
               </div>
             </details>
-            <p class="studio-note">The line fills as you finish planned stops. Pace compares completed stops per active hour with your own goal, not how fast the van is moving.</p>
+            <p class="studio-note">The line fills as you finish planned stops. The ribbon compares up to 10 recent stop intervals with your goal. The dial shows the whole shift. Both use stops per active hour, not vehicle speed.</p>
           </div>
         </section>
         <section class="studio-section"><div class="studio-section-head"><h3>Quick layouts</h3><span>Start here. Make it yours.</span></div><div id="driveLayoutChoices" class="studio-presets" role="group" aria-label="Drive layout presets"></div></section>
@@ -824,7 +824,7 @@
 
   <div id="settingsModal" class="modal settings-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="settings-sheet" tabindex="-1">
-      <div class="settings-head"><div><p class="eyebrow">ROUTEHEAT 12.0.1</p><h2 id="settingsTitle">Settings</h2><p>Controls, display and data protection.</p></div><button id="closeSettings" class="icon-btn close-btn" type="button" aria-label="Close settings">×</button></div>
+      <div class="settings-head"><div><p class="eyebrow">ROUTEHEAT 12.0.2</p><h2 id="settingsTitle">Settings</h2><p>Controls, display and data protection.</p></div><button id="closeSettings" class="icon-btn close-btn" type="button" aria-label="Close settings">×</button></div>
       <button type="button" id="practiceLaunch"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 3h6m-5 0v7L4.6 19A1.3 1.3 0 0 0 6 21h12a1.3 1.3 0 0 0 1.4-2L14 10V3M8 14h8"/><path d="M11 17h.1m3 1h.1"/></svg><span><b>Practice route</b><small>Test the controls without saving a route</small></span><span aria-hidden="true">›</span></button>
       <div class="ms-card"><button type="button" id="openMomentSettings" aria-haspopup="dialog"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7" aria-hidden="true"><path d="M10 2Q11 11 20 12Q11 13 10 22Q9 13 1 12Q9 11 10 2ZM20 2v5m-2.5-2.5h5M19 17v4m-2-2h4"/></svg><span><b>Route Moments</b><small>Style, sound &amp; milestones</small></span></button><button id="msTry" type="button">Try a Moment</button></div>
       <section class="settings-section bx-setting"><div><b>Drive experience</b><small id="experiencePreference">Pro · full dashboard and saved layouts</small></div><button id="chooseExperience" class="secondary-btn" type="button">Choose mode</button></section>
@@ -845,26 +845,26 @@
       <section class="settings-section neighborhood-settings-section"><div class="settings-section-title"><span class="settings-section-icon neighborhood-settings-icon" aria-hidden="true">⌂</span><div><b>Neighborhood Snapshot</b><small>See a post-route profile built from aggregate U.S. Census estimates.</small></div></div><div class="neighborhood-settings-hero" aria-hidden="true"><span class="neighborhood-skyline"><i></i><i></i><i></i><i></i></span><span><b>Context, not property pricing</b><small>Typical housing value, income, rent, tenure, and construction era for Census tracts containing your stops.</small></span></div><label class="settings-toggle neighborhood-settings-toggle"><span><b>Build after finished routes</b><small>Opt in to server-side Census lookup after the route is safely saved</small></span><span class="switch"><input id="settingsNeighborhoodSnapshot" type="checkbox" aria-describedby="neighborhoodSettingsStatus neighborhoodPrivacyDisclosure"><i></i></span></label><p id="neighborhoodSettingsStatus" class="neighborhood-settings-status" role="status" aria-live="polite">Off · no Census lookup will run.</p><button type="button" class="secondary-btn" style="width:100%;min-height:48px;margin:8px 0" id="retryNeighborhoodBuild" hidden>Retry pending snapshot</button><div id="neighborhoodPrivacyDisclosure" class="neighborhood-privacy-note"><span aria-hidden="true">◆</span><p><b>Privacy-safe by design</b><small>Requires Cloud sign-in. Supabase temporarily sends valid saved stop coordinates to U.S. Census services only to identify Census tracts; saved snapshots contain aggregate estimates, never addresses or individual property values.</small></p></div></section>
       <section class="settings-section pit-settings-entry"><div class="settings-section-title"><span class="settings-section-icon" aria-hidden="true">WC</span><div><b>Bathrooms</b><small>Private saved bathrooms, favorites, and quiet nearby reminders.</small></div></div><button class="settings-test" type="button" data-open-pit-stops>Find or save a bathroom</button><p class="settings-inline-status">Save here or choose on the map. Included in device backups.</p></section>
       <section class="settings-section atmosphere-settings-section"><div class="settings-section-title"><span class="settings-section-icon atmosphere-settings-icon" aria-hidden="true">◒</span><div><b>Route Atmosphere</b><small>Remember what the conditions around each saved workday felt like.</small></div></div><div class="atmosphere-settings-hero" aria-hidden="true"><i></i><span>☀</span><span>☂</span><span>◐</span></div><label class="settings-toggle"><span><b>Add after finished routes</b><small>Save modeled temperature, conditions, wind, daylight, and moon phase</small></span><span class="switch"><input id="settingsRouteAtmosphere" type="checkbox" aria-describedby="atmosphereSettingsStatus atmospherePrivacyDisclosure"><i></i></span></label><p id="atmosphereSettingsStatus" class="settings-inline-status" role="status" aria-live="polite">On · new saved routes will build automatically.</p><button id="backfillRouteAtmosphere" class="settings-test" type="button">Fill missing route days</button><div id="atmospherePrivacyDisclosure" class="neighborhood-privacy-note"><span aria-hidden="true">◆</span><p><b>Approximate and route-level</b><small>After a route is safely saved, RouteHeat requests hourly weather for up to three areas rounded to about 1 km and the route dates. The app matches those areas to route hours on your device. No exact stops, GPS path, address, account, packages, or screenshot data is sent. Saved cards use modeled data under CC BY 4.0.</small></p></div></section>
-      <section class="settings-section settings-storage"><div class="settings-section-title"><span class="settings-section-icon">◇</span><div><b>Data protection</b><small>See exactly when and where your routes are protected.</small></div></div><div class="settings-health protection-health"><div><span>LAST SAVED</span><b id="settingsSaveHealth">Waiting for route activity</b></div><div><span>DEVICE COPY</span><b id="settingsProtectionHealth">Checking local protection</b></div><div><span>PENDING SYNC</span><b id="settingsPendingSync">Checking cloud queue</b></div><div><span>GPS</span><b id="settingsGpsHealth">Waiting for signal</b></div><div><span>BATTERY</span><b id="settingsBatteryHealth">Checking device</b></div><div><span>ROUTEHEAT DATA</span><b id="settingsStorage">Calculating</b></div></div><div class="storage-care-card"><div><b>Storage health</b><small id="settingsStorageDetail">Measuring RouteHeat records separately from Safari’s approximate browser estimate.</small></div><button id="settingsOptimizeStorage" type="button">Optimize safely</button><p>Removes redundant checkpoints only. Finished routes, the active route, cloud queues, and backups are never deleted.</p></div><div class="settings-actions"><button id="settingsCloud" class="secondary-btn" type="button">Cloud & account</button><button id="settingsExport" class="secondary-btn" type="button">Export all data</button></div><div class="session-build"><b>About this launch</b><span id="sessionLaunchDetail">RouteHeat 12.0.1 · Opening this page</span><small>Only what this browser reports. No activity log is sent.</small></div><div class="backup-panel"><div><b>App version</b><small id="publishedVersionStatus" role="status">Running 12.0.1 · Check the live site while parked and online.</small></div><div class="backup-actions"><button type="button" id="checkPublishedVersion" data-version="12.0.1">Check published version</button><button type="button" id="applySettingsUpdate" hidden>Apply parked update</button></div></div><div class="backup-panel"><div><b>Portable .routeheat backup</b><small>Keep a portable copy of your routes and settings. Preview it before importing.</small></div><div class="backup-actions"><button id="exportRouteheatBackup" type="button">Create backup</button><label class="backup-import-button" for="routeheatBackupInput">Preview import<input id="routeheatBackupInput" type="file" accept=".routeheat,application/json"></label></div><p>Never clear browser data or reinstall before confirming your recovery copy.</p></div></section>
+      <section class="settings-section settings-storage"><div class="settings-section-title"><span class="settings-section-icon">◇</span><div><b>Data protection</b><small>See exactly when and where your routes are protected.</small></div></div><div class="settings-health protection-health"><div><span>LAST SAVED</span><b id="settingsSaveHealth">Waiting for route activity</b></div><div><span>DEVICE COPY</span><b id="settingsProtectionHealth">Checking local protection</b></div><div><span>PENDING SYNC</span><b id="settingsPendingSync">Checking cloud queue</b></div><div><span>GPS</span><b id="settingsGpsHealth">Waiting for signal</b></div><div><span>BATTERY</span><b id="settingsBatteryHealth">Checking device</b></div><div><span>ROUTEHEAT DATA</span><b id="settingsStorage">Calculating</b></div></div><div class="storage-care-card"><div><b>Storage health</b><small id="settingsStorageDetail">Measuring RouteHeat records separately from Safari’s approximate browser estimate.</small></div><button id="settingsOptimizeStorage" type="button">Optimize safely</button><p>Removes redundant checkpoints only. Finished routes, the active route, cloud queues, and backups are never deleted.</p></div><div class="settings-actions"><button id="settingsCloud" class="secondary-btn" type="button">Cloud & account</button><button id="settingsExport" class="secondary-btn" type="button">Export all data</button></div><div class="session-build"><b>About this launch</b><span id="sessionLaunchDetail">RouteHeat 12.0.2 · Opening this page</span><small>Only what this browser reports. No activity log is sent.</small></div><div class="backup-panel"><div><b>App version</b><small id="publishedVersionStatus" role="status">Running 12.0.2 · Check the live site while parked and online.</small></div><div class="backup-actions"><button type="button" id="checkPublishedVersion" data-version="12.0.2">Check published version</button><button type="button" id="applySettingsUpdate" hidden>Apply parked update</button></div></div><div class="backup-panel"><div><b>Portable .routeheat backup</b><small>Keep a portable copy of your routes and settings. Preview it before importing.</small></div><div class="backup-actions"><button id="exportRouteheatBackup" type="button">Create backup</button><label class="backup-import-button" for="routeheatBackupInput">Preview import<input id="routeheatBackupInput" type="file" accept=".routeheat,application/json"></label></div><p>Never clear browser data or reinstall before confirming your recovery copy.</p></div></section>
       <section class="settings-section privacy-settings-section" aria-labelledby="privacySettingsTitle"><div class="settings-section-title"><span class="settings-section-icon" aria-hidden="true">◇</span><div><b id="privacySettingsTitle">Privacy &amp; your data</b><small>How RouteHeat Labs handles location, backups, and your account.</small></div></div><div class="privacy-settings-links"><a href="https://john1017rm.github.io/RouteHeat/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy <span aria-hidden="true">↗</span></a><a href="https://john1017rm.github.io/RouteHeat/privacy.html#deletion" target="_blank" rel="noopener noreferrer">Request account deletion <span aria-hidden="true">↗</span></a></div><p class="settings-inline-status">Deletion requests are handled by email. Deleting a route from History keeps recovery copies.</p></section>
       <section class="settings-section settings-recovery-section"><div class="settings-section-title"><span class="settings-section-icon" aria-hidden="true">↶</span><div><b>Route recovery</b><small>Bring a recently deleted finished route back to History.</small></div></div><button id="settingsRecentlyDeleted" class="recently-deleted-settings-button" type="button"><span class="recently-deleted-settings-copy"><b>Recently Deleted</b><small id="settingsRecentlyDeletedSummary">Check device and cloud recovery copies</small></span><span class="recently-deleted-settings-chevron" aria-hidden="true">›</span></button></section>
-      <section class="settings-section whats-new-settings-section"><button id="settingsWhatsNew" class="whats-new-settings-button" type="button" aria-haspopup="dialog" aria-controls="whatsNewModal"><span aria-hidden="true">12</span><span><b>What’s new in RouteHeat 12.0.1</b><small>Faster startup, responsive tabs and safer optional snapshots</small></span><i aria-hidden="true">›</i></button></section>
+      <section class="settings-section whats-new-settings-section"><button id="settingsWhatsNew" class="whats-new-settings-button" type="button" aria-haspopup="dialog" aria-controls="whatsNewModal"><span aria-hidden="true">12</span><span><b>What’s new in RouteHeat 12.0.2</b><small>Recent pace, expressive route updates and faster controls</small></span><i aria-hidden="true">›</i></button></section>
       <p class="settings-safety">◆ Only change settings while parked.</p>
     </div>
   </div>
 
   <div id="whatsNewModal" class="modal whats-new-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle" aria-describedby="whatsNewDescription">
     <div class="whats-new-sheet" tabindex="-1">
-      <header><div><p class="eyebrow">THE DRIVER’S INSTRUMENT</p><h2 id="whatsNewTitle">RouteHeat 12.0.1</h2><p id="whatsNewDescription">Meet your new driver instruments.</p></div><button id="closeWhatsNew" class="icon-btn close-btn" type="button" aria-label="Close What’s New">×</button></header>
-      <div class="whats-new-hero"><div class="whats-new-seven">12</div><div><span>ROUTEHEAT</span><b>Your shift in lights.</b><small>A reworked dial, a clearer view of your shift and personal highlights on the road.</small></div></div>
+      <header><div><p class="eyebrow">THE DRIVER’S INSTRUMENT</p><h2 id="whatsNewTitle">RouteHeat 12.0.2</h2><p id="whatsNewDescription">Pace, sound and responsiveness.</p></div><button id="closeWhatsNew" class="icon-btn close-btn" type="button" aria-label="Close What’s New">×</button></header>
+      <div class="whats-new-hero"><div class="whats-new-seven">12</div><div><span>ROUTEHEAT</span><b>Your rhythm, right now.</b><small>Recent stops on the ribbon. Overall pace on the dial.</small></div></div>
       <div class="whats-new-grid">
-        <article class="whats-new-atlas"><span aria-hidden="true">↻</span><div><b>Route Moments</b><p>Set up full-screen celebrations, try a preview or choose a quiet shift.</p></div></article>
-        <article class="whats-new-atmosphere"><span aria-hidden="true">◷</span><div><b>Shift overview</b><p>See your save status and estimate how a break changes your finish window.</p></div></article>
-        <article class="whats-new-orchestra"><span aria-hidden="true">☰</span><div><b>A brighter dial</b><p>Your familiar location keys and package buttons with new light, depth and contrast.</p></div></article>
+        <article class="whats-new-atlas"><span aria-hidden="true">↻</span><div><b>Route Moments</b><p>Try the new rising and falling chimes in Settings → Route Moments. Your sound preferences still apply.</p></div></article>
+        <article class="whats-new-atmosphere"><span aria-hidden="true">◷</span><div><b>Recent pace</b><p>The ribbon compares up to 10 recent stop intervals with your goal. Paused time doesn’t count.</p></div></article>
+        <article class="whats-new-orchestra"><span aria-hidden="true">☰</span><div><b>Faster controls</b><p>Optional road comparisons now run outside your stop tap. Route recording still comes first.</p></div></article>
         <article class="whats-new-scan"><span aria-hidden="true">◉</span><div><b>Highlights to keep</b><p>Replay your highlights from the Shift Receipt without logging another stop.</p></div></article>
       </div>
       <section class="whats-new-ar-note"><span aria-hidden="true">▦</span><div><b>Already set up? Keep driving your way.</b><p>Your saved layouts and existing route history carry forward. No new setup is required.</p></div></section>
-      <footer><p><span aria-hidden="true">◆</span> Route Moments are passive. Use every control and review screen only while safely parked.</p><button id="doneWhatsNew" class="route-toggle" type="button">Explore 12</button></footer>
+      <footer><p><span aria-hidden="true">◆</span> Route Moments are passive. Use every control and review screen only while safely parked.</p><button id="doneWhatsNew" class="route-toggle" type="button">Got it</button></footer>
     </div>
   </div>
 
@@ -897,7 +897,7 @@
   <div id="milestoneBanner" class="milestone-banner" role="status" aria-live="polite" aria-hidden="true" hidden><span id="milestoneIcon">◆</span><div><b id="milestoneTitle">Route milestone</b><small id="milestoneDetail"></small></div></div>
 
   <dialog id="practiceExit" aria-labelledby="practiceExitTitle"><h2 id="practiceExitTitle">Leave practice?</h2><p>This temporary route will disappear. Your real routes and settings stay as they were.</p><div><button type="button" id="practiceStay" autofocus>Keep testing</button><button type="button" id="practiceLeave">Exit practice</button></div></dialog>
-  <script src="assets/practice.js?v=12.0.1-r1"></script>
+  <script src="assets/practice.js?v=12.0.2-r1"></script>
   <script src="assets/vendor/leaflet/leaflet.js?v=1.9.4-rh700"></script>
   <script src="assets/vendor/leaflet/leaflet-heat.js?v=0.2.0-rh700"></script>
   <script src="assets/supabase-config.js?v=10.2.0-r2"></script>
@@ -907,7 +907,7 @@
   <script src="assets/pace-orchestra.js?v=10.2.0-r2"></script>
   <script src="assets/route-delays.js?v=11.1.2-r1"></script>
   <script src="assets/routeheat-packages.js?v=10.2.0-r2"></script>
-  <script src="assets/routeheat-package-insights.js?v=12.0.1-r1"></script>
+  <script src="assets/routeheat-package-insights.js?v=12.0.2-r1"></script>
   <script src="assets/routeheat-customize.js?v=11.2.1-r1"></script>
   <script src="assets/routeheat-day-summary.js?v=10.2.0-r2"></script>
   <script src="assets/routeheat-atlas-focus.js?v=10.2.0-r2"></script>
@@ -915,27 +915,27 @@
   <script src="assets/routeheat-projections.js?v=10.2.0-r2"></script>
   <script src="assets/routeheat-drive-grid.js?v=10.2.0-r2"></script>
 <script src="assets/routeheat-drive-viewport.js?v=10.2.0-r2"></script>
-<script src="assets/routeheat-drive-controls.js?v=12.0.1-r1"></script>
-  <script src="assets/routeheat-tote-sound.js?v=12.0.1-r1"></script>
-  <script src="assets/routeheat-drive-1020.js?v=12.0.1-r1"></script>
-  <script src="assets/routeheat-action-1100.js?v=12.0.1-r1"></script>
-  <script src="assets/shift-receipt-1100.js?v=12.0.1-r1"></script>
-  <script src="assets/routeheat-layout-library-1110.js?v=12.0.1-r1"></script>
-  <script src="assets/launch-1111.js?v=12.0.1-r1"></script>
+<script src="assets/routeheat-drive-controls.js?v=12.0.2-r1"></script>
+  <script src="assets/routeheat-tote-sound.js?v=12.0.2-r1"></script>
+  <script src="assets/routeheat-drive-1020.js?v=12.0.2-r1"></script>
+  <script src="assets/routeheat-action-1100.js?v=12.0.2-r1"></script>
+  <script src="assets/shift-receipt-1100.js?v=12.0.2-r1"></script>
+  <script src="assets/routeheat-layout-library-1110.js?v=12.0.2-r1"></script>
+  <script src="assets/launch-1111.js?v=12.0.2-r1"></script>
   <script src="assets/routeheat-stop-times-1111.js?v=11.1.2-r1"></script>
-  <script src="assets/routeheat-audio-1112.js?v=11.2.1-r1"></script>
+  <script src="assets/routeheat-audio-1112.js?v=12.0.2-r1"></script>
   <script src="assets/routeheat-hourly-1112.js?v=11.1.2-r1"></script>
-  <script src="assets/pace-ribbon-1113.js?v=12.0.1-r1"></script>
+  <script src="assets/pace-ribbon-1113.js?v=12.0.2-r1"></script>
   <script src="assets/basic-detection-1120.js?v=11.2.0-r1"></script>
-  <script src="assets/basic-drive-1120.js?v=12.0.1-r1"></script>
-  <script src="assets/route-moments-1120.js?v=11.2.0-r1"></script>
-  <script src="assets/moment-art.js?v=12.0.1-r1"></script>
-  <script src="assets/moment-facts.js?v=12.0.1-r1"></script>
-  <script src="assets/moments-studio.js?v=12.0.1-r1"></script>
+  <script src="assets/basic-drive-1120.js?v=12.0.2-r1"></script>
+  <script src="assets/route-moments-1120.js?v=12.0.2-r1"></script>
+  <script src="assets/moment-art.js?v=12.0.2-r1"></script>
+  <script src="assets/moment-facts.js?v=12.0.2-r1"></script>
+  <script src="assets/moments-studio.js?v=12.0.2-r1"></script>
   <script src="assets/release-check-1120.js?v=11.2.1-r1"></script>
-  <script src="assets/app.js?v=12.0.1-r1"></script>
+  <script src="assets/app.js?v=12.0.2-r1"></script>
   <!-- Cloud uses the same pinned SDK as 11.1.0, now part of the offline shell. -->
   <link rel="preload" as="script" href="assets/vendor/supabase-2.112.3/supabase.js">
-  <script defer src="assets/cloud.js?v=12.0.1-r1"></script>
+  <script defer src="assets/cloud.js?v=12.0.2-r1"></script>
 </body>
 </html>

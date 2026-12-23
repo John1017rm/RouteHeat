@@ -16,6 +16,7 @@
   font:600 .8125rem/1.2 system-ui,-apple-system,sans-serif;text-align:start;letter-spacing:normal;
   font-variant-numeric:tabular-nums;container-type:inline-size;
 }
+.rh-pace-ribbon[data-ribbon-tone="veryfast"]{--ribbon-a:#13e3ac;--ribbon-b:#d1fa68;--tone-ink:#ddff91;--tone-bed:#263e26;}
 .rh-pace-ribbon[data-ribbon-tone="fast"]{--ribbon-a:#00bea6;--ribbon-b:#87f1a4;--tone-ink:#adf8c7;--tone-bed:#1c4238;}
 .rh-pace-ribbon[data-ribbon-tone="steady"]{--ribbon-a:#079eb8;--ribbon-b:var(--rh-light,#55ead3);--tone-ink:#74f5df;--tone-bed:#123938;}
 .rh-pace-ribbon[data-ribbon-tone="slow"]{--ribbon-a:#e78a44;--ribbon-b:#ffd48a;--tone-ink:#ffe0ac;--tone-bed:#493726;}
@@ -25,6 +26,7 @@ html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon {
   --ribbon-face:var(--rh-face,#fff);--ribbon-ink:#102831;--ribbon-muted:#354e50;--ribbon-track:#ced9de;
   --ribbon-a:#647b83;--ribbon-b:#7599a8;--tone-ink:#3d535b;--tone-bed:#e2e8e5;
 }
+html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon[data-ribbon-tone="veryfast"]{--ribbon-a:#007a54;--ribbon-b:#62801c;--tone-ink:#204916;--tone-bed:#e1f4c2;}
 html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon[data-ribbon-tone="fast"]{--ribbon-a:#08786d;--ribbon-b:#2f914a;--tone-ink:#11523d;--tone-bed:#d9edde;}
 html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon[data-ribbon-tone="steady"]{--ribbon-a:#3162b7;--ribbon-b:#098591;--tone-ink:#134b61;--tone-bed:#d9ebee;}
 html:is([data-theme="sunlight"],[data-theme="light"]) .rh-pace-ribbon[data-ribbon-tone="slow"]{--ribbon-a:#ad6016;--ribbon-b:#b27b13;--tone-ink:#6b420e;--tone-bed:#fae9c7;}

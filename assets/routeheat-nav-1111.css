@@ -1,3 +1,16 @@
+/* Lay out distant Settings panels as they approach the viewport. The first
+   screens and keyboard access remain native; unsupported browsers do normal layout. */
+@supports (content-visibility:auto) and (contain-intrinsic-block-size:auto 200px) {
+ #settingsModal .settings-sheet > :is(.delivery-area-settings-section,.neighborhood-settings-section,.pit-settings-entry,.atmosphere-settings-section,.settings-storage,.privacy-settings-section,.settings-recovery-section,.whats-new-settings-section){
+   content-visibility:auto;
+   contain-intrinsic-block-size:auto var(--settings-estimate,160px)
+ }
+ #settingsModal .neighborhood-settings-section{--settings-estimate:540px}
+ #settingsModal .atmosphere-settings-section{--settings-estimate:500px}
+ #settingsModal .settings-storage{--settings-estimate:1100px}
+ #settingsModal .privacy-settings-section{--settings-estimate:220px}
+ #settingsModal .whats-new-settings-section{--settings-estimate:85px}
+}
 /* A tactile contact state, without moving the bottom navigation's hit box.
    Selecting the tab is still a native click; slide-off can't navigate. */
 #routeHeatNavigation .nav-item:active {background:color-mix(in srgb,var(--accent) 16%,var(--panel));}
